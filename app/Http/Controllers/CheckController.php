@@ -37,6 +37,18 @@ class CheckController extends Controller
         ]);
     }
 
+    /** 現場のモニターに出しておく掲示画面（ホワイトボードの代わり） */
+    public function board(CheckMonitor $monitor): Response
+    {
+        return Inertia::render('Checks/Board', [
+            ...$monitor->board(),
+            'findings' => CheckResult::open()->with(['item', 'check.machine'])->latest('id')->limit(6)->get()->map(fn ($r) => self::finding($r)),
+            'openCount' => CheckResult::open()->count(),
+            'resolved' => CheckResult::with(['item', 'check.machine'])->where('ok', false)->where('resolved_at', '>=', now()->subDays(7))->latest('resolved_at')->limit(3)->get()
+                ->map(fn ($r) => [...self::finding($r), 'resolution' => $r->resolution]),
+        ]);
+    }
+
     public function show(Request $request, Machine $machine, CheckMonitor $monitor): Response
     {
         $items = $this->items($machine);

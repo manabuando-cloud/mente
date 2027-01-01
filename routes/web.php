@@ -37,6 +37,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/machines', [MachineController::class, 'store'])->name('machines.store');
 
     Route::get('/checks', [CheckController::class, 'index'])->name('checks.index');
+    Route::get('/checks/board', [CheckController::class, 'board'])->name('checks.board');
     Route::get('/checks/qr', [CheckController::class, 'qr'])->middleware('admin')->name('checks.qr');
     Route::get('/checks/{machine}', [CheckController::class, 'show'])->name('checks.show');
     Route::post('/checks/{machine}', [CheckController::class, 'store'])->name('checks.store');

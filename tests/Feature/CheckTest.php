@@ -93,6 +93,19 @@ class CheckTest extends TestCase
         $this->get('/checks/M1/history')->assertInertia(fn ($p) => $p->where('checks.0.results.0.resolution', 'レギュレーターを調整')->where('checks.0.doubts', []));
     }
 
+    public function test_board_shows_each_day_in_japan_time(): void
+    {
+        $this->actingAs($this->user());
+        $this->travelTo(now()->parse('2027-01-11T15:30:00Z')); // 日本では 1/12 の 0:30
+        $this->post('/checks/M1', $this->answers('0.6', '0', ['oil' => '床に油']))->assertSessionHasNoErrors();
+        $this->travelTo(now()->parse('2027-01-13T01:00:00Z'));
+
+        $this->get('/checks/board')->assertInertia(fn ($p) => $p->component('Checks/Board')->has('days', 10)
+            ->where('days.9.label', '1/13')->where('days.9.weekday', '水')
+            ->where('machines.0.cells.9', null)->where('machines.0.cells.8', ['ng' => 1, 'inspector' => '山田'])->where('machines.0.cells.7', null)
+            ->where('openCount', 1)->has('findings', 1));
+    }
+
     public function test_doubtful_checks_are_shown_only_to_admins(): void
     {
         $this->actingAs($this->user());

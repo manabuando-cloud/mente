@@ -47,11 +47,17 @@ export default function ChecksIndex({ machines, findings, machineOptions }: { ma
         <AppLayout
             title="日常点検"
             actions={
-                admin &&
                 machines.length > 0 && (
-                    <Link href="/checks/qr" className="btn">
-                        QRコードを印刷
-                    </Link>
+                    <>
+                        <Link href="/checks/board" className="btn">
+                            掲示用の画面
+                        </Link>
+                        {admin && (
+                            <Link href="/checks/qr" className="btn">
+                                QRコードを印刷
+                            </Link>
+                        )}
+                    </>
                 )
             }
         >

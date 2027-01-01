@@ -47,6 +47,31 @@ class CheckMonitor
     }
 
     /**
+     * 掲示画面用: 対象の機械 × 直近の日の一覧。
+     *
+     * @return array{days: list<array>, machines: list<array>}
+     */
+    public function board(int $days = 10): array
+    {
+        $today = CarbonImmutable::now('Asia/Tokyo')->startOfDay();
+        $dates = collect(range($days - 1, 0))->map(fn ($n) => $today->subDays($n));
+        $checks = Check::with('results')->where('checked_at', '>=', $dates->first()->setTimezone(config('app.timezone')))->orderBy('checked_at')->get()
+            ->groupBy(fn ($c) => $c->machine_id.'|'.$c->checked_at->toImmutable()->setTimezone('Asia/Tokyo')->format('Y-m-d'));
+
+        return [
+            'days' => $dates->map(fn ($d) => ['date' => $d->format('Y-m-d'), 'label' => $d->format('n/j'), 'weekday' => $d->locale('ja')->isoFormat('dd'), 'weekend' => $d->isWeekend()])->all(),
+            'machines' => $this->machines()->sortBy([['site', 'asc'], ['machine', 'asc']])->values()->map(fn ($m) => [
+                ...$m,
+                'cells' => $dates->map(function ($d) use ($checks, $m) {
+                    $day = $checks->get($m['machine_id'].'|'.$d->format('Y-m-d'));
+
+                    return $day ? ['ng' => $day->sum(fn ($c) => $c->results->where('ok', false)->count()), 'inspector' => $day->last()->inspector] : null;
+                })->all(),
+            ])->all(),
+        ];
+    }
+
+    /**
      * 形だけになっていないかの手がかり。人を責めるためではなく、項目や手順を見直すために管理者にだけ見せる。
      *
      * @return list<string>
