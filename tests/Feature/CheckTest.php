@@ -160,8 +160,8 @@ class CheckTest extends TestCase
 
         $this->post("/maintenance/plans/{$plan->id}/book", ['booked_on' => '2027-01-20'])->assertSessionHasNoErrors();
         $this->assertSame('booked', $state()['state']);
-        $this->artisan('navi:maintenance-digest', ['--dry-run' => true])
-            ->expectsOutputToContain('保守契約の更新時期')->expectsOutputToContain('まだ1回もなし')->doesntExpectOutputToContain('期限切れ')->assertSuccessful();
+        $this->artisan('navi:maintenance-digest')->assertSuccessful();
+        Http::assertSent(fn ($r) => str_contains($r['text'], '保守契約の更新時期') && str_contains($r['text'], 'まだ1回もなし') && ! str_contains($r['text'], '期限切れ'));
 
         $this->travelTo('2027-01-25 00:00:00'); // 予定日を過ぎたのに記録が無い
         $this->assertSame(['overdue', true], [$state()['state'], $state()['booking_missed']]);
