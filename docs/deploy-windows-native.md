@@ -123,7 +123,9 @@ Google Cloud の **プロジェクトと OAuth クライアントの作成は無
    .\navi.ps1 artisan navi:ingest-vendor-reports --dry-run   # 業者別フォルダの振り分け確認（AIは使わない）
    ```
 
-何度実行しても重複しません。
+何度実行しても重複しません。取り込み済みの対応履歴・確認待ちは、このアプリでの承認や編集を守るため上書きせず、新しい行だけを追加します。
+
+> **移行したら旧GAS版の自動取込みを止めてください。** 止めないと毎晩、旧スプレッドシートにだけ確認待ちが増え、Gemini の無料枠も両方で使います。<https://script.google.com/home/triggers> で `dailyReportSync` のトリガーを削除し、その後に「PendingCases」だけをもう一度 CSV で保存して取り込めば、増えた分も移せます。
 
 ## 7. 普段の運用
 

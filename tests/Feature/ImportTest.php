@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\CaseRating;
 use App\Models\Machine;
 use App\Models\TroubleCase;
+use App\Services\Drive\KnownDriveFiles;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -64,6 +65,73 @@ class ImportTest extends TestCase
         $this->assertSame(14, $c3->days);
         $this->assertSame('2021-10-20', $c3->date->format('Y-m-d'));
         $this->assertSame(2, CaseRating::count());
+    }
+
+    /** 旧GAS版の PendingCases は、途中から見出しと値の列がずれている（実データの形） */
+    private function pendingCsv(): string
+    {
+        $file = sys_get_temp_dir().'/navi-pending-'.uniqid().'.csv';
+        $common = 'B1508I0077,2026-09-01,,異音,,,,,[],[],,repaired,,,,2026-10-16T17:32:10.747Z,2026-10-16T17:32:10.747Z,FALSE,[]';
+        file_put_contents($file, implode("\n", [
+            'id,m,date,eng,symptom,reportNo,quoteNo,cause,action,codes,parts,cost,status,note,days,submittedBy,createdAt,updatedAt,slackNotified,photos,sourceFileId,sourceUrl,reviewStatus,reviewNote,reportUrl,quoteUrl',
+            "ing_old,{$common},file-old,https://drive.google.com/file/d/file-old/view,pending,,,",
+            "ing_new,{$common},https://drive.google.com/file/d/file-new/view,,file-new,https://drive.google.com/file/d/file-new/view,pending,",
+            "ing_ng,{$common},https://drive.google.com/file/d/file-ng/view,,file-ng,https://drive.google.com/file/d/file-ng/view,rejected,重複",
+        ]));
+
+        return $file;
+    }
+
+    public function test_pending_rows_with_shifted_columns_are_corrected(): void
+    {
+        $this->artisan('navi:import', ['--pending' => $this->pendingCsv()])->assertSuccessful();
+
+        $this->assertSame('file-old', TroubleCase::find('ing_old')->source_file_id);
+        $new = TroubleCase::find('ing_new');
+        $this->assertSame('file-new', $new->source_file_id);
+        $this->assertSame('https://drive.google.com/file/d/file-new/view', $new->report_url);
+        $this->assertSame('https://drive.google.com/file/d/file-new/view', $new->source_url);
+        $this->assertSame(TroubleCase::REVIEW_PENDING, $new->review_status);
+        $this->assertNull($new->review_note);
+        $ng = TroubleCase::find('ing_ng');
+        $this->assertSame(TroubleCase::REVIEW_REJECTED, $ng->review_status);
+        $this->assertSame('重複', $ng->review_note);
+    }
+
+    public function test_reimport_keeps_reviews_made_in_this_app(): void
+    {
+        $file = $this->pendingCsv();
+        $this->artisan('navi:import', ['--pending' => $file])->assertSuccessful();
+        TroubleCase::find('ing_new')->update(['review_status' => TroubleCase::REVIEW_PUBLISHED, 'symptom' => '直した症状']);
+        TroubleCase::find('ing_old')->delete();
+
+        $this->artisan('navi:import', ['--pending' => $file])->expectsOutputToContain('取込み済みの 2件はそのまま')->assertSuccessful();
+
+        $this->assertSame(TroubleCase::REVIEW_PUBLISHED, TroubleCase::find('ing_new')->review_status);
+        $this->assertSame('直した症状', TroubleCase::find('ing_new')->symptom);
+        $this->assertNotNull(TroubleCase::find('ing_old')); // 無い行だけ追加
+
+        $this->artisan('navi:import', ['--pending' => $file, '--overwrite' => true])->assertSuccessful();
+        $this->assertSame('異音', TroubleCase::find('ing_new')->symptom);
+    }
+
+    public function test_migration_repairs_already_imported_shifted_rows(): void
+    {
+        $url = 'https://drive.google.com/file/d/file-1/view';
+        $broken = ['source_file_id' => $url, 'source_url' => null, 'report_url' => 'pending', 'review_note' => $url];
+        $a = TroubleCase::factory()->pending()->create($broken);
+        $b = TroubleCase::factory()->create([...$broken, 'review_note' => '確認した']); // 画面で承認・メモ済み
+        $ok = TroubleCase::factory()->create(['source_file_id' => 'file-2', 'report_url' => null]);
+
+        (require database_path('migrations/2027_01_01_000001_fix_shifted_legacy_pending_cases.php'))->up();
+
+        $a->refresh();
+        $this->assertSame(['file-1', $url, $url, null], [$a->source_file_id, $a->source_url, $a->report_url, $a->review_note]);
+        $this->assertSame(TroubleCase::REVIEW_PENDING, $a->review_status);
+        $this->assertSame('確認した', $b->fresh()->review_note);
+        $this->assertSame(TroubleCase::REVIEW_PUBLISHED, $b->fresh()->review_status);
+        $this->assertNull($ok->fresh()->report_url);
+        $this->assertArrayHasKey('file-1', KnownDriveFiles::ids());
     }
 
     public function test_imports_soft_equipment_master(): void

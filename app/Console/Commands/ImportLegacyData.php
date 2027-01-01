@@ -18,7 +18,8 @@ use RuntimeException;
  *
  * 各シートを「ファイル → ダウンロード → CSV」で書き出したもの、または
  * Data.gs の SEED_CASES / index.html の MACHINES を JSON にしたものを読み込む。
- * IDベースで upsert するので何度実行しても重複しない（冪等）。
+ * IDベースなので何度実行しても重複しない（冪等）。取込み済みの対応履歴・確認待ちは、
+ * このアプリでの承認や編集を消さないよう既定では触らず、新しい行だけを追加する（--overwrite で上書き）。
  */
 class ImportLegacyData extends Command
 {
@@ -29,13 +30,14 @@ class ImportLegacyData extends Command
         {--pending= : 確認待ち（PendingCases シートのCSV）}
         {--ratings= : 評価（Ratings シートのCSV）}
         {--consultations= : AI相談履歴（Consultations シートのCSV）}
-        {--source=seed : 対応履歴の source 列に入れる値}';
+        {--source=seed : 対応履歴の source 列に入れる値}
+        {--overwrite : 取込み済みの対応履歴・確認待ちもファイルの内容で上書きする（このアプリでの承認・編集は失われる）}';
 
     protected $description = '旧GAS版のスプレッドシート/JSONからデータを取り込む（冪等）';
 
     public function handle(): int
     {
-        if (! array_filter($this->options(), fn ($v, $k) => $v && $k !== 'source', ARRAY_FILTER_USE_BOTH)) {
+        if (! array_filter($this->options(), fn ($v, $k) => $v && ! in_array($k, ['source', 'overwrite'], true), ARRAY_FILTER_USE_BOTH)) {
             $this->error('取り込むファイルを1つ以上指定してください（--soft / --machines / --cases / --pending / --ratings / --consultations）');
 
             return self::INVALID;
@@ -146,12 +148,18 @@ class ImportLegacyData extends Command
 
     private function importCases(array $rows, ?string $reviewStatus): void
     {
-        $n = 0;
+        $n = $kept = 0;
         $missingMachines = [];
         foreach ($rows as $r) {
+            $r = $this->fixShiftedColumns($r);
             $id = V::str($r['id'] ?? null);
             $machineId = V::id($r['m'] ?? $r['machine_id'] ?? null);
             if (! $id || ! $machineId) {
+                continue;
+            }
+            if (! $this->option('overwrite') && TroubleCase::whereKey($id)->exists()) {
+                $kept++;
+
                 continue;
             }
             // 見積のみ・移設工事などは症状欄が「—」のことがある。記録自体は残す
@@ -216,10 +224,31 @@ class ImportLegacyData extends Command
             $n++;
         }
         $label = $reviewStatus ? '対応履歴' : '確認待ち';
-        $this->info("{$label}: {$n}件");
+        $this->info("{$label}: {$n}件".($kept ? "（取込み済みの {$kept}件はそのまま）" : ''));
         if ($missingMachines) {
             $this->warn('マスタに無い機種を仮登録しました: '.implode(', ', array_unique($missingMachines)));
         }
+    }
+
+    /**
+     * 旧GAS版は途中で列を増やしたが、PendingCases の見出し行は古い並びのままなので、
+     * 以降の行は見出しと値がずれている（sourceFileId の列に報告書URL、reviewStatus の列にファイルID など）。
+     */
+    private function fixShiftedColumns(array $r): array
+    {
+        if (! str_starts_with((string) ($r['sourceFileId'] ?? ''), 'http')) {
+            return $r;
+        }
+
+        return [
+            ...$r,
+            'reportUrl' => $r['sourceFileId'],
+            'quoteUrl' => $r['sourceUrl'] ?? null,
+            'sourceFileId' => $r['reviewStatus'] ?? null,
+            'sourceUrl' => $r['reviewNote'] ?? null,
+            'reviewStatus' => $r['reportUrl'] ?? null,
+            'reviewNote' => $r['quoteUrl'] ?? null,
+        ];
     }
 
     private function importRatings(array $rows): void
