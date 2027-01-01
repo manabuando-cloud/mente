@@ -6,6 +6,7 @@ const NAV = [
     { href: '/', label: 'ダッシュボード', match: (u: string) => u === '/' || u.startsWith('/?') },
     { href: '/cases', label: '症状検索', match: (u: string) => u.startsWith('/cases') && !u.startsWith('/cases/create') },
     { href: '/cases/create', label: '症状登録', match: (u: string) => u.startsWith('/cases/create') },
+    { href: '/maintenance', label: '予防保全', match: (u: string) => u.startsWith('/maintenance') },
     { href: '/consult', label: 'AI相談', match: (u: string) => u.startsWith('/consult') },
     { href: '/machines', label: '機械マスター', match: (u: string) => u.startsWith('/machines') },
 ];
@@ -40,7 +41,7 @@ export default function AppLayout({ title, actions, children }: { title: string;
                         <span className="grid size-7 place-items-center rounded-md bg-accent text-sm text-white">🔧</span>
                         <span className="hidden sm:inline">設備トラブルナビ</span>
                     </Link>
-                    <nav className="hidden flex-1 items-center gap-1 lg:flex">
+                    <nav className="hidden flex-1 items-center gap-0.5 lg:flex xl:gap-1">
                         {items.map((n) => (
                             <NavLink key={n.href} {...n} active={n.match(url)} badge={n.href === '/review' ? pendingCount : 0} />
                         ))}
@@ -109,7 +110,7 @@ function NavLink({ href, label, active, badge }: { href: string; label: string; 
     return (
         <Link
             href={href}
-            className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap lg:px-2 xl:px-3 ${
+            className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap lg:px-1.5 xl:px-3 ${
                 active ? 'bg-accent-soft text-accent-ink' : 'text-ink-2 hover:bg-surface-2'
             }`}
         >

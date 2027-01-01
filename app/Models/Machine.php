@@ -32,6 +32,7 @@ class Machine extends Model
     /** 表示名は「機種名 + 機械番号」（ユーザー要望で統一済みの表示順） */
     public function displayName(): string
     {
-        return trim($this->model.' '.$this->id);
+        // 型式がまだ分からない機械は、型式に機械番号を入れて仮登録している
+        return $this->model === $this->id ? $this->id : trim($this->model.' '.$this->id);
     }
 }

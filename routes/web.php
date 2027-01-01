@@ -8,6 +8,7 @@ use App\Http\Controllers\ConsultationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DriveSyncController;
 use App\Http\Controllers\MachineController;
+use App\Http\Controllers\MaintenanceController;
 use App\Http\Controllers\ReviewController;
 use Illuminate\Support\Facades\Route;
 
@@ -34,7 +35,16 @@ Route::middleware('auth')->group(function () {
     Route::get('/machines', [MachineController::class, 'index'])->name('machines.index');
     Route::post('/machines', [MachineController::class, 'store'])->name('machines.store');
 
+    Route::get('/maintenance', [MaintenanceController::class, 'index'])->name('maintenance.index');
+    Route::put('/maintenance/follow-ups/{case}', [MaintenanceController::class, 'followUp'])->name('maintenance.follow-up');
+    Route::post('/maintenance/plans/{plan}/done', [MaintenanceController::class, 'done'])->name('maintenance.done');
+
     Route::middleware('admin')->group(function () {
+        Route::post('/maintenance/plans', [MaintenanceController::class, 'store'])->name('maintenance.store');
+        Route::post('/maintenance/plans/adopt', [MaintenanceController::class, 'adopt'])->name('maintenance.adopt');
+        Route::put('/maintenance/plans/{plan}', [MaintenanceController::class, 'update'])->name('maintenance.update');
+        Route::delete('/maintenance/plans/{plan}', [MaintenanceController::class, 'destroy'])->name('maintenance.destroy');
+
         Route::delete('/cases/{case}', [CaseController::class, 'destroy'])->name('cases.destroy');
         Route::put('/machines/{machine}', [MachineController::class, 'update'])->name('machines.update');
 

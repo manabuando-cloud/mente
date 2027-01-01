@@ -9,6 +9,7 @@ Laravel 13 + Inertia 3 + React 19 (TypeScript) + Tailwind 4。旧GAS版の仕様
 - 画面は `resources/js/Pages`、対応履歴カードは `Components/CaseCard.tsx` に集約。props の形は `app/Http/Presenters/CasePresenter.php` と `resources/js/types.ts` を揃える
 - Drive連携の結果（曖昧リスト・見積候補）は Cache に保存し、`/drive` 画面で人が確定する（`ReportLinker`, `QuoteSuggester`）
 - 取込レビュー（`/review`）は、同じ機械・同じ日の正式な履歴があるものを重複の可能性として示す。まとめて承認したときの Slack は1通だけ
+- 予防保全（`/maintenance`）は `MaintenancePlanner` が履歴から毎回計算する（点検の期限・やり残し・再発）。DB に持つのは人が決めたことだけ（`maintenance_plans`, `follow_ups`）。文面の判定は `App\Support\CaseText`（実データの書き方に合わせた規則。変えるときは `MaintenanceTest` に例を足す）。同じ部品の交換記録が少なく寿命の予測はできないので、しない
 - 機種の表示順は「機種名（型式） + 機械番号」で統一（ユーザー要望）
 
 ## 本番
