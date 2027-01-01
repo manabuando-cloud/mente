@@ -45,7 +45,7 @@ class ImportTest extends TestCase
         $this->assertSame('2023-10-05', $c1->date->format('Y-m-d'));
         $this->assertSame('１２３', $c1->report_no); // 文字列のまま保持（数値化しない）
         $this->assertSame(12300, $c1->cost);
-        $this->assertSame(2, $c1->days);
+        $this->assertSame(2.0, $c1->days);
         $this->assertNotNull($c1->slack_notified_at);
         $this->assertSame('2023-10-05 10:00:00', $c1->created_at->format('Y-m-d H:i:s'));
         $this->assertCount(1, $c1->photos);
@@ -62,7 +62,7 @@ class ImportTest extends TestCase
         $this->assertNull($c3->action);
         $this->assertSame('#B7032, 95100197', $c3->codes);
         $this->assertSame([['n' => 'APC910 Standard 2, LS187, BIOS', 'id' => '2009706', 'q' => 1]], $c3->parts);
-        $this->assertSame(14, $c3->days);
+        $this->assertSame(14.0, $c3->days);
         $this->assertSame('2021-10-20', $c3->date->format('Y-m-d'));
         $this->assertSame(2, CaseRating::count());
     }

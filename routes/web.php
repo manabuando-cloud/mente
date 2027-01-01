@@ -45,6 +45,8 @@ Route::middleware('auth')->group(function () {
     Route::put('/check-results/{result}/resolve', [CheckController::class, 'resolve'])->name('checks.resolve');
 
     Route::get('/maintenance', [MaintenanceController::class, 'index'])->name('maintenance.index');
+    Route::get('/maintenance/effect', [MaintenanceController::class, 'effect'])->name('maintenance.effect');
+    Route::put('/maintenance/downtime/{case}', [MaintenanceController::class, 'downtime'])->name('maintenance.downtime');
     Route::put('/maintenance/follow-ups/{case}', [MaintenanceController::class, 'followUp'])->name('maintenance.follow-up');
     Route::post('/maintenance/plans/{plan}/book', [MaintenanceController::class, 'book'])->name('maintenance.book');
     Route::post('/maintenance/plans/{plan}/done', [MaintenanceController::class, 'done'])->name('maintenance.done');

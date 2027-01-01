@@ -50,6 +50,7 @@ class MaintenanceTest extends TestCase
             [true, '年次点検。Y軸上昇端で稀に異音'], [true, '（症状の記録なし）', '1年点検を実施いたしました'],
             [false, '油圧ON時にバキュームポンプから異音、年次点検中断'], [false, 'グリース吐出せず(年次点検で発覚)'],
             [false, 'YAGローダー(Y-2)点検時にエラーE92発生。'], [false, 'ケーブル・コネクタ点検(K06)'], [false, 'バックゲージ異常'],
+            [false, '油漏れ：床に油がたまっている（日常点検で発見）'],
         ];
     }
 
@@ -158,6 +159,26 @@ class MaintenanceTest extends TestCase
         $this->assertCount(1, $h);
         $this->assertSame([3, 1], [$h[0]['count'], $h[0]['previous']]);
         $this->assertSame([2], array_column($h[0]['repeats'], 'count'));
+    }
+
+    public function test_effect_reports_fill_rate_and_downtime_can_be_added(): void
+    {
+        $c = $this->case('M1', '2026-12-20', '異音', ['days' => null, 'cost' => 1000]);
+        $this->case('M1', '2026-12-21', '年次点検', ['days' => null]);       // 点検は故障に数えない
+        $this->case('M1', '2026-11-01', '見積', ['status' => 'quote_only']);
+        $this->case('M1', '2025-05-01', '停止', ['days' => 3]);
+
+        $this->actingAs($this->user())->get('/maintenance/effect')->assertInertia(fn ($p) => $p->component('Maintenance/Effect')
+            ->has('months', 12)->where('months.10.month', '2026-12')->where('months.10.failures', 1)->where('months.10.inspections', 1)
+            ->where('current.days_filled', 0)->where('previous.days', 3)->has('missing', 1)->where('missing.0.id', $c->id));
+
+        $this->put("/maintenance/downtime/{$c->id}", ['days' => 0.25])->assertSessionHasNoErrors();
+        $this->assertSame(0.25, $c->fresh()->days);
+        $this->put("/maintenance/downtime/{$c->id}", ['days' => 0])->assertSessionHasNoErrors(); // 止まらなかった（未入力とは別）
+        $this->get('/maintenance/effect')->assertInertia(fn ($p) => $p->has('missing', 0)->where('current.days_filled', 1));
+
+        $this->put("/cases/{$c->id}", ['machine_id' => 'M1', 'symptom' => '異音', 'days' => '０．５日', 'cost' => '１,０００円'])->assertSessionHasNoErrors();
+        $this->assertSame([0.5, 1000], [$c->fresh()->days, $c->fresh()->cost]);
     }
 
     public function test_digest_is_sent_only_when_there_is_something_to_tell(): void

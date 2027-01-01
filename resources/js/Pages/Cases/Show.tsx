@@ -2,7 +2,7 @@ import { Link, router, usePage } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
 import CaseCard from '@/Components/CaseCard';
 import type { Case, SharedProps } from '@/types';
-import { dateTime, yen } from '@/lib/format';
+import { dateTime, downtime, yen } from '@/lib/format';
 import { statusLabel } from '@/lib/status';
 
 export default function CaseShow({ case: c, similar }: { case: Case; similar: Case[] }) {
@@ -80,7 +80,7 @@ export default function CaseShow({ case: c, similar }: { case: Case; similar: Ca
                         <Info label="対応日" value={c.date} />
                         <Info label="担当者" value={c.engineer} />
                         <Info label="費用" value={c.cost != null ? yen(c.cost) : null} />
-                        <Info label="停止日数" value={c.days != null ? `${c.days}日` : null} />
+                        <Info label="停止日数" value={downtime(c.days)} />
                         <Info label="状況" value={statusLabel(c.status)} />
                         <Info label="報告書番号" value={c.report_no} />
                         <Info label="見積書番号" value={c.quote_no} />

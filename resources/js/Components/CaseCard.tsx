@@ -1,6 +1,6 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import type { Case, SharedProps } from '@/types';
-import { yen } from '@/lib/format';
+import { downtime, yen } from '@/lib/format';
 import { statusLabel } from '@/lib/status';
 
 /** 対応履歴カード（検索結果・ダッシュボード・類似事例で共通） */
@@ -62,7 +62,7 @@ export default function CaseCard({ c, compact = false }: { c: Case; compact?: bo
 
             <footer className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted">
                 {c.cost != null && <span>費用 {yen(c.cost)}</span>}
-                {c.days != null && <span>停止 {c.days}日</span>}
+                {c.days != null && <span>{c.days === 0 ? '停止なし' : `停止 ${downtime(c.days)}`}</span>}
                 {c.engineer && <span>担当 {c.engineer}</span>}
                 {c.report_url && (
                     <a href={c.report_url} target="_blank" rel="noreferrer" className="font-medium text-accent-ink hover:underline">

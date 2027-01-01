@@ -8,3 +8,7 @@ export const dateTime = (iso: string | null | undefined) =>
 /** URLクエリ用に空の値を落とす */
 export const compact = <T extends Record<string, unknown>>(o: T) =>
     Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v != null)) as Partial<T>;
+
+/** 停止日数。1日に満たないものは時間で表す（1日 = 8時間の稼働） */
+export const downtime = (days: number | null | undefined) =>
+    days == null ? null : days === 0 ? '止まらなかった' : days < 1 ? `${Math.round(days * 8 * 10) / 10}時間` : `${days}日`;

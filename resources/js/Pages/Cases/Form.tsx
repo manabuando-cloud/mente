@@ -1,6 +1,7 @@
 import { Link, useForm } from '@inertiajs/react';
 import { useMemo } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
+import DowntimeButtons from '@/Components/DowntimeButtons';
 import Field from '@/Components/Field';
 import MachineSelect from '@/Components/MachineSelect';
 import type { Case, Machine, Part } from '@/types';
@@ -138,8 +139,11 @@ export default function CaseForm({
                                 <input className="input text-right tabular-nums" inputMode="numeric" {...text('cost')} />
                             </Field>
                             <Field label="停止日数" error={errors.days} htmlFor="days">
-                                <input className="input text-right tabular-nums" inputMode="numeric" {...text('days')} />
+                                <input className="input text-right tabular-nums" inputMode="decimal" {...text('days')} />
                             </Field>
+                            <div className="col-span-2 -mt-1">
+                                <DowntimeButtons value={data.days} onPick={(d) => setData('days', String(d))} />
+                            </div>
                             <Field label="状況" error={errors.status} htmlFor="status" className="col-span-2">
                                 <select className="input" {...text('status')}>
                                     <option value="">未設定</option>

@@ -26,7 +26,7 @@ class DashboardStats
                 'count' => $cases->count(),
                 'machines' => $cases->pluck('machine_id')->unique()->count(),
                 'total_cost' => (int) $cases->sum('cost'),
-                'total_days' => (int) $cases->sum('days'),
+                'total_days' => round((float) $cases->sum('days'), 1),
                 'last_date' => $cases->max(fn ($c) => $c->date?->format('Y-m-d')),
             ],
             'codes' => $this->frequency($cases, 'codes'),

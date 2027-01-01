@@ -6,6 +6,7 @@ use App\Http\Presenters\CasePresenter;
 use App\Models\FollowUp;
 use App\Models\MaintenancePlan;
 use App\Models\TroubleCase;
+use App\Services\MaintenanceEffect;
 use App\Services\MaintenancePlanner;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,6 +30,24 @@ class MaintenanceController extends Controller
             'machines' => CasePresenter::machineOptions(),
             'today' => now('Asia/Tokyo')->format('Y-m-d'),
         ]);
+    }
+
+    public function effect(MaintenanceEffect $effect): Response
+    {
+        return Inertia::render('Maintenance/Effect', [
+            ...$effect->build(),
+            'missing' => $effect->missingDowntime()->map(fn ($c) => [
+                'id' => $c->id, 'machine' => $c->machine?->displayName() ?? $c->machine_id, 'date' => $c->date->format('Y-m-d'), 'symptom' => $c->symptom,
+            ]),
+        ]);
+    }
+
+    /** 停止日数だけをすばやく記録する */
+    public function downtime(Request $request, TroubleCase $case): RedirectResponse
+    {
+        $case->update($request->validate(['days' => ['required', 'numeric', 'min:0', 'max:3650']]));
+
+        return back()->with('success', '停止日数を記録しました');
     }
 
     /** 点検以外の定期作業（清掃・給油・部品交換など）や、提案に無い機械の点検を追加する */

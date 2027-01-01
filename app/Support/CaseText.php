@@ -17,6 +17,9 @@ class CaseText
 
     private const NOT_PERIODIC = '/点検(?:時|口)|ケーブル|コネクタ/u';
 
+    /** 日常点検で見つけた異常。定期点検の記録ではないので、次の期限を進めてはいけない */
+    private const DAILY = '/日常点検|始業(?:前|時)?点検/u';
+
     private const ACTION_NEEDED = '/推奨|お勧め|おすすめ|手配中|手配して|手配いたし|部品を手配|入荷次第|部品入荷後|交換予定|交換を予定|対応予定|実施予定|取付予定|要交換|再訪問|未解決|未実施|追加調査が必要/u';
 
     private const WATCH = '/経過観察|様子見|様子を見/u';
@@ -27,7 +30,7 @@ class CaseText
         if ($text === '' || str_contains($text, '症状の記録なし')) {
             $text = self::norm($c->action); // 症状欄が空で、処置に「1年点検を実施」とだけあるもの
         }
-        if (preg_match(self::NOT_DONE, $text)) {
+        if (preg_match(self::NOT_DONE, $text) || preg_match(self::DAILY, $text)) {
             return false;
         }
 

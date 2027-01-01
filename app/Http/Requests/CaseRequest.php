@@ -15,9 +15,9 @@ class CaseRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         // 全角数字で入力された費用・日数も受け付ける
-        foreach (['cost', 'days'] as $k) {
+        foreach (['cost' => '/[^\d]/', 'days' => '/[^\d.]/'] as $k => $ignore) {
             if (is_string($this->input($k))) {
-                $v = preg_replace('/[^\d]/', '', mb_convert_kana($this->input($k), 'n'));
+                $v = preg_replace($ignore, '', mb_convert_kana($this->input($k), 'as'));
                 $this->merge([$k => $v === '' ? null : $v]);
             }
         }
@@ -42,7 +42,7 @@ class CaseRequest extends FormRequest
             'cost' => ['nullable', 'integer', 'min:0'],
             'status' => ['nullable', 'string', 'max:50'],
             'note' => ['nullable', 'string', 'max:5000'],
-            'days' => ['nullable', 'integer', 'min:0', 'max:3650'],
+            'days' => ['nullable', 'numeric', 'min:0', 'max:3650'],
             'report_url' => ['nullable', 'url', 'max:2000'],
             'quote_url' => ['nullable', 'url', 'max:2000'],
             'photos' => ['nullable', 'array', 'max:10'],

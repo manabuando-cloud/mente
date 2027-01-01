@@ -1,6 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 
-/** 予防保全の2画面（期限・やり残し／日常点検）の切り替え */
+/** 予防保全の画面の切り替え */
 export default function MaintenanceTabs() {
     const url = usePage().url;
 
@@ -9,8 +9,9 @@ export default function MaintenanceTabs() {
             {[
                 ['/maintenance', '期限・やり残し'],
                 ['/checks', '日常点検'],
+                ['/maintenance/effect', '効果'],
             ].map(([href, label]) => {
-                const active = url.startsWith(href);
+                const active = href === '/maintenance' ? url.split('?')[0] === href : url.startsWith(href);
                 return (
                     <Link
                         key={href}

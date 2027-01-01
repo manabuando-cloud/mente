@@ -38,7 +38,7 @@ class TroubleCase extends Model
         return [
             'date' => 'date:Y-m-d',
             'cost' => 'integer',
-            'days' => 'integer',
+            'days' => 'float',
             'slack_notified_at' => 'datetime',
         ];
     }
