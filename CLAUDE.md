@@ -17,7 +17,8 @@ Laravel 13 + Inertia 3 + React 19 (TypeScript) + Tailwind 4。旧GAS版の仕様
 - WSL2 が使える PC 向けの Docker 版（`deploy/windows/`）も残してある
 - 代替: Cloud Run（`deploy/cloudrun/`。キューワーカーは置かず `QUEUE_CONNECTION=sync`、毎日の処理は `navi:daily`）
 - ログインは `NAVI_AUTH_MODE=google`（会社の Google Workspace アカウントだけ。管理者は `NAVI_ADMIN_EMAILS`）。`open`（名前だけ・管理者パスコード）も残してある。`User::isAdmin()` で判定
-- Google の戻り先URLは相対（`/auth/google/callback`）で、開いたURL（localhost / ngrok の公開URL）に合わせる。プロキシ越しは TrustProxies で https になる
+- Google の戻り先URLの設定は相対（`/auth/google/callback`）。`GoogleLoginController::google()` で開いたURL（localhost / ngrok の公開URL）に合わせた絶対URLにする（新しい Socialite は相対だと APP_URL 基準になるため）。プロキシ越しは TrustProxies で https になる
+- Drive がつながらないときは `navi:test-drive`（鍵・委任・フォルダ権限の切り分け）
 
 ## 注意
 - 旧スプレッドシート由来の値は必ず `App\Support\LegacyValue` で正規化する（日付・全角数字の自動変換問題）

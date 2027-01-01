@@ -18,7 +18,7 @@ class GoogleDriveClient implements DriveClient
 {
     private const API = 'https://www.googleapis.com/drive/v3';
 
-    private const SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
+    public const SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
 
     public function __construct(private ?string $credentialsPath, private bool $useAdc = false, private ?string $impersonate = null) {}
 
@@ -52,7 +52,10 @@ class GoogleDriveClient implements DriveClient
 
     private function token(): string
     {
-        return Cache::remember('navi.drive.token', now()->addMinutes(50), function () {
+        // 鍵や読み取るユーザーを変えたら、前の設定のトークンを使い回さない
+        $identity = md5(json_encode([$this->credentialsPath, @filemtime((string) $this->credentialsPath), $this->impersonate]));
+
+        return Cache::remember("navi.drive.token.{$identity}", now()->addMinutes(50), function () {
             if ($this->credentialsPath && is_file($this->credentialsPath)) {
                 $creds = new ServiceAccountCredentials(self::SCOPE, json_decode(file_get_contents($this->credentialsPath), true), $this->impersonate ?: null);
             } elseif ($this->useAdc) {

@@ -4,8 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Laravel\Socialite\Contracts\Provider;
 use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\GoogleProvider;
 use Laravel\Socialite\Two\User as SocialiteUser;
 use Mockery;
 use Tests\TestCase;
@@ -79,7 +79,8 @@ class AuthTest extends TestCase
     private function mockGoogleUser(string $email): void
     {
         $user = (new SocialiteUser)->map(['id' => 'g-1', 'name' => '倉敷 太郎', 'email' => $email, 'avatar' => null]);
-        $provider = Mockery::mock(Provider::class);
+        $provider = Mockery::mock(GoogleProvider::class);
+        $provider->shouldReceive('redirectUrl')->andReturnSelf();
         $provider->shouldReceive('user')->andReturn($user);
         Socialite::shouldReceive('driver')->with('google')->andReturn($provider);
     }

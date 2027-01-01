@@ -130,15 +130,17 @@ Google Cloud の **プロジェクトとサービスアカウントの作成は�
 7. 反映して確認
    ```sh
    cd ~/setsubi-navi && ./deploy/windows/navi.sh update
-   ./deploy/windows/navi.sh artisan navi:sync-drive-machines --dry-run
+   ./deploy/windows/navi.sh artisan navi:test-drive                      # 鍵と権限の確認（エラーなら原因と直し方を表示）
+   ./deploy/windows/navi.sh artisan navi:sync-drive-machines --dry-run   # 機械フォルダの対応を確認
    ```
 
 > 鍵の作成で「組織のポリシーで無効」と出た場合は、Google Workspace の管理者に「`iam.disableServiceAccountKeyCreation` をこのプロジェクトだけ解除」を依頼してください。
 
 > **共有ドライブが「社外と共有できない」設定の場合**（6 の共有で「メンバー以外や 倉敷レーザー株式会社 外とは共有できません」と出る）は、共有の代わりに「ドメイン全体の委任」を使い、サービスアカウントが社内ユーザーとして読みます。
-> 1. 鍵の JSON の `client_id`（数字）を確認する: PowerShell で `(Get-Content C:\setsubi-navi-import\google-drive.json -Raw | ConvertFrom-Json).client_id`
+> 1. 鍵の `client_id`（数字）を確認する: Ubuntu で `./deploy/windows/navi.sh artisan navi:test-drive`（「クライアント ID」に表示される）
 > 2. 特権管理者が <https://admin.google.com> →「セキュリティ → アクセスとデータ管理 → API の制御 → ドメイン全体の委任を管理」→「新しく追加」で、クライアント ID に 1 の数字、OAuth スコープに `https://www.googleapis.com/auth/drive.readonly` を入れて承認
 > 3. `.env` に `NAVI_DRIVE_IMPERSONATE=<報告書フォルダを見られる社内ユーザーのメールアドレス>` を書いて `update`（読み取り専用。そのユーザーが見られるフォルダだけ読める）
+> 4. もう一度 `navi:test-drive` を実行する。`unauthorized_client` の場合は 2 の登録内容の違いか反映待ち（最大24時間）
 
 ## 7. 旧GAS版のデータを移す
 

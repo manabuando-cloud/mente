@@ -107,6 +107,7 @@ Google Cloud の **プロジェクトと OAuth クライアントの作成は無
 6. 確認
    ```powershell
    .\navi.ps1 restart
+   .\navi.ps1 artisan navi:test-drive                      # 鍵と権限の確認（エラーなら原因と直し方を表示）
    .\navi.ps1 artisan navi:sync-drive-machines --dry-run
    ```
 
