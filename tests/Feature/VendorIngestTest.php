@@ -72,7 +72,7 @@ class VendorIngestTest extends TestCase
         Http::preventStrayRequests();
         Http::fake(['generativelanguage.googleapis.com/*' => Http::response(['error' => ['message' => 'model not found']], 404)]);
 
-        $this->artisan('navi:ingest-vendor-reports')->expectsOutputToContain('続けて使えなかった')->assertSuccessful();
+        $this->artisan('navi:ingest-vendor-reports')->expectsOutputToContain('続けて使えなかった')->assertFailed();
 
         Http::assertSentCount(3);
         $this->assertSame(0, ProcessedReportFile::count());

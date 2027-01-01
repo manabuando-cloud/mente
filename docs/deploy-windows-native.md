@@ -11,7 +11,7 @@ kltech04 は Hyper-V 上の仮想マシンで WSL2（Docker）が使えないた
    SetsubiNavi-Web         Web サーバー（Caddy, :8080）
    SetsubiNavi-Php1〜4     PHP の処理役（同時に4人まで待たずに処理）
    SetsubiNavi-Queue       Drive連携の「今すぐ実行」
-   SetsubiNavi-Scheduler   毎日 1:30 バックアップ / 2:00 機種マスタの補完 / 2:10・2:40 報告書取込み / 3:10 自動リンク
+   SetsubiNavi-Scheduler   毎日 1:30 バックアップ / 2:00 機種マスタの補完 / 2:10・2:40 報告書取込み / 3:10 自動リンク / 4:00 異常の確認
 
  C:\setsubi-navi\
    app\      アプリ本体（更新のたびに入れ替わる）

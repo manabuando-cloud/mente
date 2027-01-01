@@ -97,6 +97,9 @@ cron に以下を1行登録し、キューワーカー（`php artisan queue:work
 - 02:10 `navi:ingest-reports` … 未処理の ActivityReport PDF を AI で読み取り、確認待ちに追加（1回15件まで、429 で即中断し次回リトライ。通信断・APIキー失効などで読めなかったPDFも次回やり直す）
 - 02:40 `navi:ingest-vendor-reports` … 業者別フォルダの報告書を確認待ちに追加し、見積を同じ日の履歴に紐づけ
 - 03:10 `navi:link-reports` … 報告書URL未設定の履歴を、ファイル名の日付×機種で自動リンク
+- 04:00 `navi:health` … 上の処理とバックアップに失敗・停止があれば Slack に知らせる（同じ問題は1週間ごと。管理者の画面上部にも表示）
+
+02:00〜03:10 の処理は `navi:auto <処理名>` 経由で動き、結果が「Drive連携」画面に残ります。
 
 ## 旧GAS版からのデータ移行
 

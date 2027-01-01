@@ -49,4 +49,5 @@ export type SharedProps = {
     auth: { user: { id: number; name: string; email: string; avatar: string | null; is_admin: boolean } | null };
     flash: { success?: string | null; error?: string | null };
     pendingCount: number;
+    problems: string[];
 };

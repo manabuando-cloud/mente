@@ -2,7 +2,8 @@
 # 設備トラブルナビ Windows PC 運用スクリプト（WSL2 の Ubuntu の中で実行する）
 #
 #   ./deploy/windows/navi.sh setup                … 初回: Docker Engine を入れて .env を作り、起動する
-#   ./deploy/windows/navi.sh update               … 最新版に更新（git pull → 作り直して再起動）
+#   ./deploy/windows/navi.sh update               … 最新版に更新（バックアップ → git pull → 作り直して再起動）
+#                                                    バックアップできないときは止まる。取らずに進めるなら update --no-backup
 #   ./deploy/windows/navi.sh status               … 動いているか確認
 #   ./deploy/windows/navi.sh logs                 … ログを見る（Ctrl+C で終了）
 #   ./deploy/windows/navi.sh import <Windowsのフォルダ>  … 旧GAS版のCSVを取り込む（例: /mnt/c/Users/ando/Desktop/移行）
@@ -72,13 +73,30 @@ setup() {
   echo "このPCのブラウザで http://localhost:${port:-8080} を開いてください"
 }
 
+update() {
+  # 更新でDBの形が変わることがあるので、先にバックアップを取る
+  if [ "${1:-}" != "--no-backup" ] && [ -n "$(compose ps -q --status running app)" ]; then
+    echo "== 更新の前にバックアップを取ります"
+    if ! compose exec -T app php artisan navi:backup; then
+      echo "※ バックアップに失敗したので、更新を中止しました。上のエラーを確認してください"
+      echo "   バックアップなしで進める場合: ./deploy/windows/navi.sh update --no-backup"
+      exit 1
+    fi
+  fi
+  git -C ../.. pull --ff-only
+  compose up -d --build
+  # 置き換わって使われなくなった、このアプリの古いイメージを消す（ディスクを圧迫しないように）
+  docker image prune -f --filter label=com.docker.compose.project=setsubi-navi >/dev/null || true
+  status
+}
+
 status() {
   compose ps --format 'table {{.Service}}\t{{.Status}}'
 }
 
 case "${1:-}" in
   setup) setup ;;
-  update) git -C ../.. pull --ff-only && compose up -d --build && status ;;
+  update) update "${2:-}" ;;
   status) status ;;
   logs) compose logs -f --tail=100 ;;
   backup) compose exec app php artisan navi:backup ;;
@@ -94,5 +112,5 @@ case "${1:-}" in
     echo "== Drive の機械フォルダから機種マスタを補完"
     compose exec -T app php artisan navi:sync-drive-machines || echo "（Drive が未設定なら後で ./deploy/windows/navi.sh artisan navi:sync-drive-machines）"
     ;;
-  *) sed -n '2,11p' "$0"; exit 1 ;;
+  *) sed -n '2,12p' "$0"; exit 1 ;;
 esac

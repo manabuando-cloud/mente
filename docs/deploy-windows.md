@@ -11,7 +11,7 @@
      └ Docker Engine（無料）
         ├ app        … 画面（Web）
         ├ worker     … Drive連携の「今すぐ実行」
-        ├ scheduler  … 毎日 1:30 バックアップ / 2:00 機種マスタの補完 / 2:10・2:40 報告書取込み / 3:10 自動リンク
+        ├ scheduler  … 毎日 1:30 バックアップ / 2:00 機種マスタの補完 / 2:10・2:40 報告書取込み / 3:10 自動リンク / 4:00 異常の確認
         └ ngrok      … 公開URL
   DB: SQLite（1ファイル）、写真: Docker ボリューム、バックアップ: C:\setsubi-navi-backup
 ```
@@ -220,4 +220,5 @@ docker compose up -d
 | 再起動後に動いていない | タスクスケジューラで「SetsubiNavi-WSL」が実行されているか。Ubuntu で `./deploy/windows/navi.sh status` |
 | Drive連携が「未設定」 | `deploy/windows/secrets/google-drive.json` があるか、`update` したか |
 | 報告書の取込みが止まる | Gemini 無料枠の上限（429）。翌日に自動で続きから再開します。「AIかDriveが続けて使えなかった」と出たら `navi:test-gemini` と `navi:test-drive` で原因を確認（読めなかったPDFは次回やり直します） |
+| 「自動処理が失敗しています」と出る（画面上部・Slack） | 「Drive連携」画面で失敗した処理の内容を確認。Drive なら `navi:test-drive`、AI なら `navi:test-gemini` で原因が分かる。直したら「今すぐ実行」で警告が消える |
 | 画面が古いまま | `./deploy/windows/navi.sh update` のあと、ブラウザで Ctrl+F5 |

@@ -33,6 +33,6 @@ class IngestVendorReports extends Command
             $this->warn('AIかDriveが続けて使えなかったため中断しました。読めなかったPDFは次回やり直します（確認: navi:test-gemini / navi:test-drive）。');
         }
 
-        return self::SUCCESS;
+        return $r['aborted'] ? self::FAILURE : self::SUCCESS;
     }
 }

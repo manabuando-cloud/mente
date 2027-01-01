@@ -11,7 +11,7 @@ type Ambiguous = { case_id: string; machine_id: string; date: string | null; sym
 type LinkResult = { linked: number; ambiguous: Ambiguous[]; no_folder?: number; not_found?: number; ran_at: string } | null;
 
 const TASK_LABELS: Record<string, { title: string; desc: string }> = {
-    'sync-machines': { title: '機種マスタの補完', desc: '拠点フォルダ内の機械フォルダ名（機械番号_型式）から、機種マスタの型式・拠点・フォルダを補完します' },
+    'sync-machines': { title: '機種マスタの補完', desc: '拠点フォルダ内の機械フォルダ名（機械番号_型式）から、機種マスタの型式・拠点・フォルダを補完します（毎日 2:00 に自動実行）' },
     'ingest-vendor': {
         title: '業者別フォルダの取込み',
         desc: '「メーカー作業報告書見積り」の報告書をAIで読み取り「取込レビュー」に追加し、見積書は同じ日の履歴に紐づけます（毎日 2:40 に自動実行）',

@@ -16,7 +16,7 @@ const ADMIN_NAV = [
 ];
 
 export default function AppLayout({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
-    const { auth, flash, pendingCount } = usePage<SharedProps>().props;
+    const { auth, flash, pendingCount, problems } = usePage<SharedProps>().props;
     const url = usePage().url;
     const [menuOpen, setMenuOpen] = useState(false);
     const [toast, setToast] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
@@ -40,27 +40,27 @@ export default function AppLayout({ title, actions, children }: { title: string;
                         <span className="grid size-7 place-items-center rounded-md bg-accent text-sm text-white">🔧</span>
                         <span className="hidden sm:inline">設備トラブルナビ</span>
                     </Link>
-                    <nav className="hidden flex-1 items-center gap-1 md:flex">
+                    <nav className="hidden flex-1 items-center gap-1 lg:flex">
                         {items.map((n) => (
                             <NavLink key={n.href} {...n} active={n.match(url)} badge={n.href === '/review' ? pendingCount : 0} />
                         ))}
                     </nav>
                     <div className="ml-auto flex items-center gap-2">
                         {auth.user && (
-                            <span className="hidden text-xs text-muted lg:inline" title={auth.user.email}>
+                            <span className="hidden text-xs text-muted xl:inline" title={auth.user.email}>
                                 {auth.user.name}
                             </span>
                         )}
-                        <button className="btn hidden px-2.5 py-1.5 text-xs md:inline-flex" onClick={() => router.post('/logout')}>
+                        <button className="btn hidden px-2.5 py-1.5 text-xs whitespace-nowrap lg:inline-flex" onClick={() => router.post('/logout')}>
                             ログアウト
                         </button>
-                        <button className="btn px-2.5 py-1.5 md:hidden" aria-label="メニュー" onClick={() => setMenuOpen(!menuOpen)}>
+                        <button className="btn px-2.5 py-1.5 lg:hidden" aria-label="メニュー" onClick={() => setMenuOpen(!menuOpen)}>
                             ☰
                         </button>
                     </div>
                 </div>
                 {menuOpen && (
-                    <nav className="flex flex-col gap-1 border-t border-line px-4 py-2 md:hidden">
+                    <nav className="flex flex-col gap-1 border-t border-line px-4 py-2 lg:hidden">
                         {items.map((n) => (
                             <NavLink key={n.href} {...n} active={n.match(url)} badge={n.href === '/review' ? pendingCount : 0} />
                         ))}
@@ -72,6 +72,16 @@ export default function AppLayout({ title, actions, children }: { title: string;
             </header>
 
             <main className="mx-auto max-w-6xl px-4 py-6">
+                {problems.length > 0 && (
+                    <div role="alert" className="mb-5 rounded-lg border border-bad/30 bg-bad-soft px-4 py-3 text-sm text-bad">
+                        {problems.map((p) => (
+                            <p key={p}>⚠ {p}</p>
+                        ))}
+                        <Link href="/drive" className="font-medium underline">
+                            Drive連携で詳しく見る
+                        </Link>
+                    </div>
+                )}
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                     <h1 className="text-xl font-bold">{title}</h1>
                     {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -99,7 +109,7 @@ function NavLink({ href, label, active, badge }: { href: string; label: string; 
     return (
         <Link
             href={href}
-            className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium ${
+            className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap lg:px-2 xl:px-3 ${
                 active ? 'bg-accent-soft text-accent-ink' : 'text-ink-2 hover:bg-surface-2'
             }`}
         >

@@ -25,7 +25,7 @@ class DriveSyncController extends Controller
 
         return Inertia::render('Drive/Index', [
             'tasks' => collect(RunDriveTask::COMMANDS)->map(fn ($cmd, $key) => [
-                'key' => $key, 'command' => $cmd, 'state' => Cache::get("navi.task.{$key}"),
+                'key' => $key, 'command' => $cmd, 'state' => RunDriveTask::state($key),
             ])->values(),
             'reports' => Cache::get(ReportLinker::CACHE_REPORTS),
             'quotes' => Cache::get(ReportLinker::CACHE_QUOTES),

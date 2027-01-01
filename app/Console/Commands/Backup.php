@@ -2,7 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Services\HealthCheck;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
@@ -55,6 +57,7 @@ class Backup extends Command
             }
         }
         $this->info("写真: {$copied} 件を追加でコピー");
+        Cache::forever(HealthCheck::CACHE_BACKUP_OK, now()->toIso8601String());
 
         return self::SUCCESS;
     }

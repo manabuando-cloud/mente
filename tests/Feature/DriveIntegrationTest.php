@@ -77,7 +77,7 @@ class DriveIntegrationTest extends TestCase
         }
         Http::fake(['generativelanguage.googleapis.com/*' => Http::response(['error' => ['message' => 'API key not valid']], 400)]);
 
-        $this->artisan('navi:ingest-reports')->expectsOutputToContain('次回やり直し: 3件')->assertSuccessful();
+        $this->artisan('navi:ingest-reports')->expectsOutputToContain('次回やり直し: 3件')->assertFailed();
 
         Http::assertSentCount(3); // 3件続けて失敗したら中断
         $this->assertSame(0, ProcessedReportFile::count());

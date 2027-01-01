@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Jobs\RunDriveTask;
+use App\Services\HealthCheck;
 use Illuminate\Console\Command;
 
 /**
@@ -16,27 +18,17 @@ class RunDaily extends Command
 
     protected $description = '毎日の自動処理（報告書の取込み・業者別フォルダ・報告書の自動リンク）をまとめて実行する';
 
-    private const STEPS = [
-        'navi:sync-drive-machines' => '機種マスタの補完',
-        'navi:ingest-reports' => '作業報告書PDFの取込み',
-        'navi:ingest-vendor-reports' => '業者別フォルダの取込み',
-        'navi:link-reports' => '報告書PDFの自動リンク',
-    ];
-
     public function handle(): int
     {
         $failed = 0;
-        foreach (self::STEPS as $command => $label) {
-            $this->info("▶ {$label}（{$command}）");
-            try {
-                $this->call($command);
-            } catch (\Throwable $e) {
-                // 1つ失敗しても残りは続ける（例: Drive の一時的なエラー）
-                report($e);
-                $this->error("  失敗: {$e->getMessage()}");
+        foreach (HealthCheck::AUTO_TASKS as $task => $label) {
+            $this->info("▶ {$label}（".RunDriveTask::COMMANDS[$task].'）');
+            // 1つ失敗しても残りは続ける（例: Drive の一時的なエラー）
+            if ($this->call('navi:auto', ['task' => $task]) !== self::SUCCESS) {
                 $failed++;
             }
         }
+        $this->call('navi:health');
 
         return $failed ? self::FAILURE : self::SUCCESS;
     }
