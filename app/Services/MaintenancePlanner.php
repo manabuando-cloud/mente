@@ -23,7 +23,7 @@ class MaintenancePlanner
     /** 期限のこの日数前から「もうすぐ」とする（部品の手配と日程調整にかかる期間） */
     public const SOON_DAYS = 60;
 
-    private const STATE_ORDER = ['overdue', 'soon', 'unknown', 'ok'];
+    private const STATE_ORDER = ['overdue', 'soon', 'unknown', 'booked', 'ok'];
 
     /** この期間に記録が無い機械は、もう使っていない可能性があるので提案しない */
     private const ACTIVE_MONTHS = 24;
@@ -65,6 +65,9 @@ class MaintenancePlanner
             }
             $due = $last?->addMonthsNoOverflow($p->interval_months);
             $days = $due ? (int) $this->today->diffInDays($due, false) : null;
+            // 実施した後に残っている予定日は終わったものとして扱う（予定より少し早く済むこともある）
+            $booked = $p->booked_on && (! $last || $p->booked_on->toImmutable()->subDays(30)->gt($last)) ? $p->booked_on->toImmutable() : null;
+            $contractDays = $p->arrangement === 'contract' && $p->contract_until ? (int) $this->today->diffInDays($p->contract_until, false) : null;
 
             return [
                 'id' => $p->id,
@@ -80,7 +83,13 @@ class MaintenancePlanner
                 'last_case_pending' => $case?->review_status === TroubleCase::REVIEW_PENDING,
                 'due_on' => $due?->format('Y-m-d'),
                 'days_left' => $days,
+                'arrangement' => $p->arrangement,
+                'contract_until' => $p->contract_until?->format('Y-m-d'),
+                'contract_ending' => $contractDays !== null && $contractDays <= self::SOON_DAYS,
+                'booked_on' => $booked?->format('Y-m-d'),
+                'booking_missed' => (bool) $booked?->lt($this->today),
                 'state' => match (true) {
+                    (bool) $booked?->gte($this->today) => 'booked',
                     $days === null => 'unknown',
                     $days < 0 => 'overdue',
                     $days <= self::SOON_DAYS => 'soon',

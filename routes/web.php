@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\GoogleLoginController;
 use App\Http\Controllers\Auth\OpenLoginController;
 use App\Http\Controllers\CaseController;
 use App\Http\Controllers\CaseRatingController;
+use App\Http\Controllers\CheckController;
 use App\Http\Controllers\ConsultationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DriveSyncController;
@@ -35,11 +36,21 @@ Route::middleware('auth')->group(function () {
     Route::get('/machines', [MachineController::class, 'index'])->name('machines.index');
     Route::post('/machines', [MachineController::class, 'store'])->name('machines.store');
 
+    Route::get('/checks', [CheckController::class, 'index'])->name('checks.index');
+    Route::get('/checks/qr', [CheckController::class, 'qr'])->middleware('admin')->name('checks.qr');
+    Route::get('/checks/{machine}', [CheckController::class, 'show'])->name('checks.show');
+    Route::post('/checks/{machine}', [CheckController::class, 'store'])->name('checks.store');
+    Route::get('/checks/{machine}/history', [CheckController::class, 'history'])->name('checks.history');
+    Route::put('/check-results/{result}/resolve', [CheckController::class, 'resolve'])->name('checks.resolve');
+
     Route::get('/maintenance', [MaintenanceController::class, 'index'])->name('maintenance.index');
     Route::put('/maintenance/follow-ups/{case}', [MaintenanceController::class, 'followUp'])->name('maintenance.follow-up');
+    Route::post('/maintenance/plans/{plan}/book', [MaintenanceController::class, 'book'])->name('maintenance.book');
     Route::post('/maintenance/plans/{plan}/done', [MaintenanceController::class, 'done'])->name('maintenance.done');
 
     Route::middleware('admin')->group(function () {
+        Route::get('/checks/{machine}/setup', [CheckController::class, 'setup'])->name('checks.setup');
+        Route::put('/checks/{machine}/setup', [CheckController::class, 'saveSetup'])->name('checks.setup.save');
         Route::post('/maintenance/plans', [MaintenanceController::class, 'store'])->name('maintenance.store');
         Route::post('/maintenance/plans/adopt', [MaintenanceController::class, 'adopt'])->name('maintenance.adopt');
         Route::put('/maintenance/plans/{plan}', [MaintenanceController::class, 'update'])->name('maintenance.update');

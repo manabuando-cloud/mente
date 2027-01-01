@@ -1,6 +1,7 @@
 import { Link, router, useForm, usePage } from '@inertiajs/react';
 import { type ReactNode, useState } from 'react';
 import MachineSelect from '@/Components/MachineSelect';
+import MaintenanceTabs from '@/Components/MaintenanceTabs';
 import AppLayout from '@/Layouts/AppLayout';
 import { yen } from '@/lib/format';
 import type { Machine, SharedProps } from '@/types';
@@ -20,7 +21,12 @@ type Plan = {
     last_case_pending: boolean;
     due_on: string | null;
     days_left: number | null;
-    state: 'overdue' | 'soon' | 'ok' | 'unknown';
+    state: 'overdue' | 'soon' | 'ok' | 'unknown' | 'booked';
+    arrangement: 'contract' | 'spot' | 'self' | null;
+    contract_until: string | null;
+    contract_ending: boolean;
+    booked_on: string | null;
+    booking_missed: boolean;
     parts: PlanPart[];
 };
 type Suggestion = {
@@ -79,6 +85,7 @@ export default function MaintenanceIndex({ schedule, suggestions, followUps, sho
                 )
             }
         >
+            <MaintenanceTabs />
             <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <Tile label="期限切れ" value={count('overdue')} tone="bad" href="#schedule" />
                 <Tile label="60日以内に期限" value={count('soon')} tone="warn" href="#schedule" />
@@ -220,12 +227,15 @@ const STATE = {
     soon: { label: 'もうすぐ', cls: 'bg-warn-soft text-warn' },
     ok: { label: '予定どおり', cls: 'bg-good-soft text-good' },
     unknown: { label: '実施日が不明', cls: '' },
+    booked: { label: '日程決定', cls: 'bg-accent-soft text-accent-ink' },
 };
+const ARRANGEMENT = { contract: '保守契約', spot: '都度依頼', self: '社内で実施' };
 
 function PlanRow({ p, admin, today }: { p: Plan; admin: boolean; today: string }) {
-    const [mode, setMode] = useState<'done' | 'edit' | null>(null);
+    const [mode, setMode] = useState<'done' | 'edit' | 'book' | null>(null);
+    const [bookOn, setBookOn] = useState(p.booked_on ?? '');
     const [doneOn, setDoneOn] = useState(today);
-    const edit = useForm({ title: p.title, interval_months: p.interval_months, note: p.note ?? '' });
+    const edit = useForm({ title: p.title, interval_months: p.interval_months, note: p.note ?? '', arrangement: p.arrangement ?? '', contract_until: p.contract_until ?? '' });
     const close = { ...send, onSuccess: () => setMode(null) };
 
     return (
@@ -238,6 +248,7 @@ function PlanRow({ p, admin, today }: { p: Plan; admin: boolean; today: string }
                             {p.machine}
                         </Link>
                         {p.site && <span className="chip">{p.site}</span>}
+                        {p.arrangement && <span className="chip">{ARRANGEMENT[p.arrangement]}</span>}
                     </div>
                     <div className="mt-1 text-ink-2">
                         {p.title}（{intervalLabel(p.interval_months)}）
@@ -256,6 +267,14 @@ function PlanRow({ p, admin, today }: { p: Plan; admin: boolean; today: string }
                             </span>
                         )}
                     </div>
+                    {p.booked_on && (
+                        <div className={`mt-1 tabular-nums ${p.booking_missed ? 'text-bad' : 'text-accent-ink'}`}>
+                            実施予定日 {p.booked_on}
+                            {p.booking_missed && '（過ぎましたが、点検の記録がありません）'}
+                        </div>
+                    )}
+                    {p.arrangement === 'spot' && !p.booked_on && (p.state === 'overdue' || p.state === 'soon') && <div className="mt-1 text-warn">業者への依頼が必要です</div>}
+                    {p.contract_until && <div className={`mt-1 tabular-nums ${p.contract_ending ? 'text-warn' : 'text-muted'}`}>保守契約 {p.contract_until} まで{p.contract_ending && '（更新を確認してください）'}</div>}
                     {p.note && <div className="mt-1 whitespace-pre-wrap text-muted">{p.note}</div>}
                 </div>
                 <div className="text-right tabular-nums">
@@ -267,6 +286,9 @@ function PlanRow({ p, admin, today }: { p: Plan; admin: boolean; today: string }
                     )}
                 </div>
                 <div className="flex gap-2">
+                    <button className="btn px-3 py-1.5" aria-expanded={mode === 'book'} onClick={() => setMode(mode === 'book' ? null : 'book')}>
+                        日程
+                    </button>
                     <button className="btn px-3 py-1.5" aria-expanded={mode === 'done'} onClick={() => setMode(mode === 'done' ? null : 'done')}>
                         実施した
                     </button>
@@ -292,6 +314,20 @@ function PlanRow({ p, admin, today }: { p: Plan; admin: boolean; today: string }
                     </ul>
                 </details>
             )}
+            {mode === 'book' && (
+                <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-surface-2 p-3">
+                    <input type="date" className="input w-44" aria-label="実施の予定日" min={today} value={bookOn} onChange={(e) => setBookOn(e.target.value)} />
+                    <button className="btn btn-primary" disabled={!bookOn} onClick={() => router.post(`/maintenance/plans/${p.id}/book`, { booked_on: bookOn }, close)}>
+                        この日に決まった
+                    </button>
+                    {p.booked_on && (
+                        <button className="btn" onClick={() => router.post(`/maintenance/plans/${p.id}/book`, { booked_on: null }, close)}>
+                            予定日を取り消す
+                        </button>
+                    )}
+                    <span className="text-xs text-muted">日程が決まっている間は、期限切れとして知らせません</span>
+                </div>
+            )}
             {mode === 'done' && (
                 <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-surface-2 p-3">
                     <input type="date" className="input w-44" aria-label="実施した日" value={doneOn} max={today} onChange={(e) => setDoneOn(e.target.value)} />
@@ -313,6 +349,25 @@ function PlanRow({ p, admin, today }: { p: Plan; admin: boolean; today: string }
                 >
                     <input className="input w-48" aria-label="作業名" required value={edit.data.title} onChange={(e) => edit.setData('title', e.target.value)} />
                     <IntervalSelect value={edit.data.interval_months} onChange={(m) => edit.setData('interval_months', m)} />
+                    <select
+                        className="input w-36"
+                        aria-label="手配の方法"
+                        value={edit.data.arrangement}
+                        onChange={(e) => edit.setData('arrangement', e.target.value as typeof edit.data.arrangement)}
+                    >
+                        <option value="">手配: 未設定</option>
+                        {Object.entries(ARRANGEMENT).map(([k, label]) => (
+                            <option key={k} value={k}>
+                                {label}
+                            </option>
+                        ))}
+                    </select>
+                    {edit.data.arrangement === 'contract' && (
+                        <label className="flex items-center gap-2 text-xs text-muted">
+                            契約の満了日
+                            <input type="date" className="input w-44" value={edit.data.contract_until} onChange={(e) => edit.setData('contract_until', e.target.value)} />
+                        </label>
+                    )}
                     <input className="input min-w-48 flex-1" placeholder="メモ（業者・注意点など）" value={edit.data.note} onChange={(e) => edit.setData('note', e.target.value)} />
                     <button className="btn btn-primary" disabled={edit.processing}>
                         保存

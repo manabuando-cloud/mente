@@ -6,7 +6,7 @@ const NAV = [
     { href: '/', label: 'ダッシュボード', match: (u: string) => u === '/' || u.startsWith('/?') },
     { href: '/cases', label: '症状検索', match: (u: string) => u.startsWith('/cases') && !u.startsWith('/cases/create') },
     { href: '/cases/create', label: '症状登録', match: (u: string) => u.startsWith('/cases/create') },
-    { href: '/maintenance', label: '予防保全', match: (u: string) => u.startsWith('/maintenance') },
+    { href: '/maintenance', label: '予防保全', match: (u: string) => u.startsWith('/maintenance') || u.startsWith('/checks') },
     { href: '/consult', label: 'AI相談', match: (u: string) => u.startsWith('/consult') },
     { href: '/machines', label: '機械マスター', match: (u: string) => u.startsWith('/machines') },
 ];

@@ -10,6 +10,7 @@ Laravel 13 + Inertia 3 + React 19 (TypeScript) + Tailwind 4。旧GAS版の仕様
 - Drive連携の結果（曖昧リスト・見積候補）は Cache に保存し、`/drive` 画面で人が確定する（`ReportLinker`, `QuoteSuggester`）
 - 取込レビュー（`/review`）は、同じ機械・同じ日の正式な履歴があるものを重複の可能性として示す。まとめて承認したときの Slack は1通だけ
 - 予防保全（`/maintenance`）は `MaintenancePlanner` が履歴から毎回計算する（点検の期限・やり残し・再発）。DB に持つのは人が決めたことだけ（`maintenance_plans`, `follow_ups`）。文面の判定は `App\Support\CaseText`（実データの書き方に合わせた規則。変えるときは `MaintenanceTest` に例を足す）。同じ部品の交換記録が少なく寿命の予測はできないので、しない
+- 日常点検（`/checks`）は「紙の点検があてにならない」（ユーザー談）ことへの対策が目的。**「すべて異常なし」ボタンや前回値の自動入力は付けない**、入力画面に正常範囲や前回の値を出さない、写真の項目は毎日変える（`CheckMonitor::photoItem`）。早すぎる入力などの手がかりは管理者にだけ見せる。点検の写真は `check-photos/`（バックアップ対象外・90日で削除）
 - 機種の表示順は「機種名（型式） + 機械番号」で統一（ユーザー要望）
 
 ## 本番

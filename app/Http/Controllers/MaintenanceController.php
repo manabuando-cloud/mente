@@ -9,6 +9,7 @@ use App\Models\TroubleCase;
 use App\Services\MaintenancePlanner;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -76,6 +77,8 @@ class MaintenanceController extends Controller
                 'title' => ['required', 'string', 'max:100'],
                 'interval_months' => ['required', 'integer', 'between:1,120'],
                 'note' => ['nullable', 'string', 'max:1000'],
+                'arrangement' => ['nullable', Rule::in(MaintenancePlan::ARRANGEMENTS)],
+                'contract_until' => ['nullable', 'date'],
             ]),
             'updated_by' => $request->user()->email,
         ]);
@@ -98,6 +101,15 @@ class MaintenanceController extends Controller
         $plan->update(['last_done_on' => $data['done_on'], 'updated_by' => $request->user()->email]);
 
         return back()->with('success', '実施日を記録しました。次の期限を更新しました');
+    }
+
+    /** 次回の日程が決まったら記録する（空なら取り消し）。決まっている間は期限切れとして知らせない */
+    public function book(Request $request, MaintenancePlan $plan): RedirectResponse
+    {
+        $data = $request->validate(['booked_on' => ['nullable', 'date', 'after_or_equal:yesterday']], [], ['booked_on' => '予定日']);
+        $plan->update(['booked_on' => $data['booked_on'] ?? null, 'updated_by' => $request->user()->email]);
+
+        return back()->with('success', $plan->booked_on ? '実施の予定日を記録しました' : '予定日を取り消しました');
     }
 
     /** やり残しの処理（期日を決める・済んだ・対応不要・未処理に戻す） */
