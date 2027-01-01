@@ -5,21 +5,26 @@ import MachineSelect from '@/Components/MachineSelect';
 import { BarList, ColumnChart } from '@/Components/Charts';
 import type { Case, Machine } from '@/types';
 import { compact, num, yen } from '@/lib/format';
+import { statusLabel } from '@/lib/status';
 import { useState } from 'react';
 
 type Stats = {
     summary: { count: number; machines: number; total_cost: number; total_days: number; last_date: string | null };
     codes: { label: string; count: number }[];
     parts: { label: string; count: number }[];
+    status: { status: string; count: number }[];
     by_year: { year: string; count: number; cost: number }[];
     by_machine: { machine_id: string; name: string; count: number; cost: number }[];
 };
+
+type Maintenance = { overdue: number; soon: number; follow_ups: number; follow_ups_overdue: number };
 
 type Filters = { machine?: string; site?: string; category?: string };
 
 export default function Dashboard({
     filters,
     stats,
+    maintenance,
     recent,
     machines,
     sites,
@@ -27,6 +32,7 @@ export default function Dashboard({
 }: {
     filters: Filters;
     stats: Stats;
+    maintenance: Maintenance;
     recent: Case[];
     machines: Machine[];
     sites: string[];
@@ -50,6 +56,15 @@ export default function Dashboard({
                 </>
             }
         >
+            {(maintenance.overdue > 0 || maintenance.soon > 0 || maintenance.follow_ups_overdue > 0) && (
+                <Link href="/maintenance" className="card mb-5 flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-sm hover:bg-surface-2">
+                    <span className="font-bold">予防保全</span>
+                    {maintenance.overdue > 0 && <span className="font-medium text-bad">⚠ 期限切れ {maintenance.overdue}件</span>}
+                    {maintenance.soon > 0 && <span className="font-medium text-warn">もうすぐ {maintenance.soon}件</span>}
+                    {maintenance.follow_ups_overdue > 0 && <span className="font-medium text-bad">期日を過ぎたやり残し {maintenance.follow_ups_overdue}件</span>}
+                    <span className="ml-auto text-accent-ink">予定を見る →</span>
+                </Link>
+            )}
             {/* 絞り込みは1行に */}
             <div className="card mb-5 grid gap-3 p-3 sm:grid-cols-[2fr_1fr_1fr_auto]">
                 <MachineSelect machines={machines} value={filters.machine} onChange={(v) => apply({ machine: v })} allowEmpty />
@@ -135,6 +150,9 @@ export default function Dashboard({
                 </Panel>
                 <Panel title="交換部品の頻度">
                     <BarList items={stats.parts} empty="部品交換の記録がありません" />
+                </Panel>
+                <Panel title="対応状況">
+                    <BarList items={stats.status.map((s) => ({ label: statusLabel(s.status), count: s.count }))} />
                 </Panel>
             </div>
 

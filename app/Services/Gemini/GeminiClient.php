@@ -8,11 +8,15 @@ use Illuminate\Support\Facades\Http;
 
 class GeminiClient
 {
+    /** 直近に API を呼んだ時刻（マイクロ秒）。無料枠の回数制限に当たらないよう間隔を空けるのに使う */
+    private static ?float $lastCallAt = null;
+
     public function __construct(
         private ?string $apiKey,
         private string $model,
         private string $endpoint,
         private int $timeout = 120,
+        private int $minIntervalMs = 0,
     ) {}
 
     public static function fromConfig(): self
@@ -22,6 +26,7 @@ class GeminiClient
             config('navi.gemini.model'),
             rtrim(config('navi.gemini.endpoint'), '/'),
             config('navi.gemini.timeout'),
+            config('navi.gemini.min_interval_ms'),
         );
     }
 
@@ -67,7 +72,7 @@ class GeminiClient
     private function generate(array $parts, ?string $system = null, array $generationConfig = []): string
     {
         if (! $this->isConfigured()) {
-            throw new GeminiException('GEMINI_API_KEY が設定されていません（.env を確認してください）');
+            throw new GeminiUnavailableException('GEMINI_API_KEY が設定されていません（.env を確認してください）');
         }
 
         $payload = ['contents' => [['role' => 'user', 'parts' => $parts]]];
@@ -88,10 +93,15 @@ class GeminiClient
         }
 
         if ($response->status() === 429) {
-            throw new GeminiQuotaExceededException('Gemini APIのクォータを超過しました（429）。Google AI Studioで従量課金の有効化を検討してください。');
+            throw new GeminiQuotaExceededException('Gemini APIの利用上限（クォータ）に達しました（429）。時間をおくと再び使えます。');
         }
         if ($response->failed()) {
-            throw new GeminiException('Gemini APIエラー '.$response->status().': '.mb_substr($response->body(), 0, 300));
+            $message = 'Gemini APIエラー '.$response->status().': '.mb_substr($response->body(), 0, 300);
+            // 400 は通常そのPDFの問題だが、APIキーが無効なときも 400 で返る
+            $unavailable = $response->serverError() || in_array($response->status(), [401, 403, 404, 408], true)
+                || str_contains($response->body(), 'API_KEY_INVALID') || str_contains($response->body(), 'API key not valid');
+
+            throw $unavailable ? new GeminiUnavailableException($message) : new GeminiException($message);
         }
 
         $text = collect($response->json('candidates.0.content.parts', []))->pluck('text')->implode('');
@@ -102,15 +112,27 @@ class GeminiClient
         return $text;
     }
 
+    private function waitForInterval(): void
+    {
+        if ($this->minIntervalMs > 0 && self::$lastCallAt !== null) {
+            $waitUs = (int) (self::$lastCallAt + $this->minIntervalMs * 1000 - microtime(true) * 1_000_000);
+            if ($waitUs > 0) {
+                usleep($waitUs);
+            }
+        }
+        self::$lastCallAt = microtime(true) * 1_000_000;
+    }
+
     private function post(string $url, array $payload): Response
     {
+        $this->waitForInterval();
         try {
             return Http::timeout($this->timeout)
                 ->withHeaders(['x-goog-api-key' => $this->apiKey])
                 ->asJson()
                 ->post($url, $payload);
         } catch (ConnectionException $e) {
-            throw new GeminiException('Gemini APIに接続できませんでした: '.$e->getMessage(), previous: $e);
+            throw new GeminiUnavailableException('Gemini APIに接続できませんでした: '.$e->getMessage(), previous: $e);
         }
     }
 }

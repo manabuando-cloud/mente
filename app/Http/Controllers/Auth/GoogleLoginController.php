@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use Inertia\Response;
 use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\GoogleProvider;
 use Throwable;
 
 /** Google Workspace アカウントでのログイン（旧GAS: 「組織内の全員」相当） */
@@ -18,14 +19,22 @@ class GoogleLoginController extends Controller
     public function show(): Response
     {
         return Inertia::render('Auth/Login', [
+            'mode' => config('navi.auth_mode') === 'open' ? 'open' : 'google',
             'devLogin' => $this->devLoginEnabled(),
             'domain' => config('navi.allowed_domain'),
+            'adminPasscodeEnabled' => filled(config('navi.admin_passcode')),
+            'googleConfigured' => filled(config('services.google.client_id')) && filled(config('services.google.client_secret')),
         ]);
     }
 
     public function redirect(): RedirectResponse
     {
-        $driver = Socialite::driver('google');
+        abort_if(config('navi.auth_mode') === 'open', 404);
+        if (blank(config('services.google.client_id')) || blank(config('services.google.client_secret'))) {
+            return redirect()->route('login')->with('error', 'Googleログインの設定（GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET）がまだです。');
+        }
+
+        $driver = $this->google();
         if ($domain = config('navi.allowed_domain')) {
             $driver->with(['hd' => $domain]);
         }
@@ -35,8 +44,10 @@ class GoogleLoginController extends Controller
 
     public function callback(): RedirectResponse
     {
+        abort_if(config('navi.auth_mode') === 'open', 404);
+
         try {
-            $g = Socialite::driver('google')->user();
+            $g = $this->google()->user();
         } catch (Throwable $e) {
             report($e);
 
@@ -86,5 +97,17 @@ class GoogleLoginController extends Controller
     private function devLoginEnabled(): bool
     {
         return config('navi.dev_login') && app()->environment('local', 'testing');
+    }
+
+    /**
+     * 戻り先URLは開いたURL（localhost / 公開URL）に合わせる。
+     * Socialite は版によって相対パスを APP_URL 基準で解決するため、ここで絶対URLにして渡す。
+     */
+    private function google(): GoogleProvider
+    {
+        /** @var GoogleProvider $driver */
+        $driver = Socialite::driver('google');
+
+        return $driver->redirectUrl(url(config('services.google.redirect')));
     }
 }

@@ -4,8 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Laravel\Socialite\Contracts\Provider;
 use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\GoogleProvider;
 use Laravel\Socialite\Two\User as SocialiteUser;
 use Mockery;
 use Tests\TestCase;
@@ -18,6 +18,25 @@ class AuthTest extends TestCase
     {
         $this->get('/')->assertRedirect('/login');
         $this->get('/login')->assertOk()->assertInertia(fn ($p) => $p->component('Auth/Login'));
+    }
+
+    public function test_login_page_tells_when_google_is_not_configured(): void
+    {
+        config(['services.google.client_id' => null]);
+        $this->get('/login')->assertInertia(fn ($p) => $p->where('googleConfigured', false));
+        $this->get('/auth/google')->assertRedirect('/login')->assertSessionHas('error');
+
+        config(['services.google.client_id' => 'id', 'services.google.client_secret' => 'secret']);
+        $this->get('/login')->assertInertia(fn ($p) => $p->where('googleConfigured', true));
+    }
+
+    public function test_google_redirect_uses_the_host_the_user_came_from(): void
+    {
+        // 戻り先URLは相対パスで設定し、アクセスしたURL（localhost / 公開URL）に合わせる
+        config(['services.google.client_id' => 'id', 'services.google.client_secret' => 'secret', 'services.google.redirect' => '/auth/google/callback']);
+        $location = $this->get('https://xxxx.ngrok-free.app/auth/google')->headers->get('Location');
+        $this->assertStringContainsString(urlencode('https://xxxx.ngrok-free.app/auth/google/callback'), $location);
+        $this->assertStringContainsString('hd=g.kurashiki-laser.co.jp', $location);
     }
 
     public function test_google_callback_logs_in_workspace_user(): void
@@ -60,7 +79,8 @@ class AuthTest extends TestCase
     private function mockGoogleUser(string $email): void
     {
         $user = (new SocialiteUser)->map(['id' => 'g-1', 'name' => '倉敷 太郎', 'email' => $email, 'avatar' => null]);
-        $provider = Mockery::mock(Provider::class);
+        $provider = Mockery::mock(GoogleProvider::class);
+        $provider->shouldReceive('redirectUrl')->andReturnSelf();
         $provider->shouldReceive('user')->andReturn($user);
         Socialite::shouldReceive('driver')->with('google')->andReturn($provider);
     }

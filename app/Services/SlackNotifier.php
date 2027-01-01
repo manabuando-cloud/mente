@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\TroubleCase;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -44,6 +45,28 @@ class SlackNotifier
         }
 
         return false;
+    }
+
+    /**
+     * まとめて承認したときの通知。過去の報告書を何十件も承認することがあるので、1件ずつではなく1通にまとめる。
+     *
+     * @param  Collection<int, TroubleCase>  $cases
+     */
+    public function notifyBulkApproved(Collection $cases): bool
+    {
+        $byMachine = $cases->groupBy('machine_id')->map(fn ($g) => '• '.($g->first()->machine?->displayName() ?? $g->first()->machine_id)."：{$g->count()}件");
+        $lines = [
+            "*🔧 作業報告書から対応履歴が{$cases->count()}件登録されました*",
+            ...$byMachine->take(10)->values(),
+            ...($byMachine->count() > 10 ? ['ほか '.($byMachine->count() - 10).'機種'] : []),
+            '<'.route('cases.index').'|対応履歴を開く>',
+        ];
+        if (! $this->send(implode("\n", $lines))) {
+            return false;
+        }
+        TroubleCase::whereKey($cases->modelKeys())->update(['slack_notified_at' => now()]);
+
+        return true;
     }
 
     public function send(string $text): bool
