@@ -34,7 +34,7 @@ Drive 上の **作業報告書PDFの自動取込み** と **Slack通知** を行
 - **対応履歴詳細** `/cases/{id}` … 類似事例、👍👎評価
 - **AI相談** `/consult` … 類似の過去事例＋取説URLを根拠に Gemini が一次診断
 - **機械マスター** `/machines`
-- **取込レビュー** `/review`（管理者）… AI取込みの確認待ち
+- **取込レビュー** `/review`（管理者）… AI取込みの確認待ち（機種・重複の可能性で絞り込み、まとめて承認・却下、既存の履歴にまとめる）
 - **Drive連携** `/drive`（管理者）… 取込み/自動リンクの手動実行、曖昧候補の確定
 
 ## セットアップ（ローカル）
@@ -67,8 +67,8 @@ npm run build
 
 ## 本番デプロイ
 
-- **Windows PC（kltech04）に直接インストール・費用ゼロ**: **[docs/deploy-windows-native.md](docs/deploy-windows-native.md)**（`deploy/windows-native/`）。現在の本番の想定。PHP（Windows版）+ Caddy を Windows サービスで動かし、DB は SQLite、会社の Google アカウントでログイン、公開URLは ngrok。配布物は GitHub Actions（`Windows 配布物`）が作る
-- Windows PC + WSL2（仮想化が使えるPC向け）: [docs/deploy-windows.md](docs/deploy-windows.md)（`deploy/windows/navi.sh`）
+- **Windows PC に直接インストール・費用ゼロ（仮想化が使えない PC 向け）**: **[docs/deploy-windows-native.md](docs/deploy-windows-native.md)**（`deploy/windows-native/`）。PHP（Windows版）+ Caddy を Windows サービスで動かし、DB は SQLite、会社の Google アカウントでログイン、公開URLは ngrok。配布物は GitHub Actions（`Windows 配布物`）が作る
+- **現在の本番（KLHVS05）**: Windows PC + WSL2 + Docker・費用ゼロ: [docs/deploy-windows.md](docs/deploy-windows.md)（`deploy/windows/navi.sh`）
 - Google Cloud（Cloud Run・要課金）: [docs/deploy-cloudrun.md](docs/deploy-cloudrun.md)（`deploy/cloudrun/deploy.sh`）
 - Linux サーバー（Docker + MySQL / `compose.yaml`）: [docs/deploy.md](docs/deploy.md)
 

@@ -155,7 +155,7 @@ class CaseController extends Controller
 
         $backToReview = $case->review_status === TroubleCase::REVIEW_PENDING && $request->user()->isAdmin();
 
-        return ($backToReview ? redirect()->route('review.index') : redirect()->route('cases.show', $case))
+        return ($backToReview ? redirect($request->session()->get('review.url', route('review.index'))) : redirect()->route('cases.show', $case))
             ->with('success', '更新しました');
     }
 

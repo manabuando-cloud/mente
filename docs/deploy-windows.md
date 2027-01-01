@@ -1,4 +1,4 @@
-# Windows PC（kltech04）で動かす ― 費用ゼロの構成
+# Windows PC（KLHVS05）で動かす ― 費用ゼロの構成
 
 ```
  社員のPC・スマホ（社内・社外とも）
@@ -6,7 +6,7 @@
         ▼
  ngrok（無料の固定ドメイン）… ルーターのポート開放は不要
         ▼
- kltech04（Windows）
+ KLHVS05（Windows）
   └ WSL2 の Ubuntu
      └ Docker Engine（無料）
         ├ app        … 画面（Web）
@@ -18,10 +18,10 @@
 
 - **費用はかかりません。** Docker Desktop は大きな会社では有料なので使わず、WSL2 の中に無料の Docker Engine を入れます。
 - **ログインは会社の Google アカウント（`@g.kurashiki-laser.co.jp`）だけ。** URL が漏れても社員以外は入れません。管理者（取込レビュー・Drive連携・削除など）は `.env` の `NAVI_ADMIN_EMAILS` に書いたアドレスの人です。
-- Google ログインは **https の公開URL** でしか使えない（Google の決まり）ため、**社内の人も公開URL（`https://xxxx.ngrok-free.app`）で開きます**。kltech04 本体からは <http://localhost:8080> でも使えます。
+- Google ログインは **https の公開URL** でしか使えない（Google の決まり）ため、**社内の人も公開URL（`https://xxxx.ngrok-free.app`）で開きます**。KLHVS05 本体からは <http://localhost:8080> でも使えます。
 - Gemini は無料枠（呼び出し間隔を7秒空け、1日15件ずつ取り込む）。**無料枠では送った内容が Google のサービス改善に使われることがあります。**
 
-作業はリモートデスクトップで kltech04 に入って行います。所要時間は2時間ほど。
+作業はリモートデスクトップで KLHVS05 に入って行います。所要時間は2時間ほど。
 
 ---
 
@@ -52,7 +52,7 @@ cd ~/setsubi-navi
 - 1回目: PowerShell で `wsl --shutdown` → Ubuntu を開き直す → `cd ~/setsubi-navi && ./deploy/windows/navi.sh setup`
 - 2回目: Ubuntu を閉じて開き直す → 同じコマンド
 
-3回目で起動まで進みます。kltech04 のブラウザで <http://localhost:8080> を開き、ログイン画面に「Googleログインの設定がまだ済んでいません」と出れば、ここまでは成功です（ログインは 3〜4 章のあとで使えるようになります）。
+3回目で起動まで進みます。KLHVS05 のブラウザで <http://localhost:8080> を開き、ログイン画面に「Googleログインの設定がまだ済んでいません」と出れば、ここまでは成功です（ログインは 3〜4 章のあとで使えるようになります）。
 
 > リポジトリが非公開で `git clone` にパスワードを聞かれた場合は、GitHub の「Settings → Developer settings → Personal access tokens」で読み取り用のトークンを作り、パスワードの代わりに入力します。
 
@@ -87,7 +87,7 @@ Google Cloud の **プロジェクトと OAuth クライアントの作成は無
    - アプリケーションの種類: **ウェブ アプリケーション**
    - 承認済みのリダイレクト URI に次の2つを追加
      - `https://kurashiki-navi.ngrok-free.app/auth/google/callback`（3 のドメイン）
-     - `http://localhost:8080/auth/google/callback`（kltech04 本体から使う用）
+     - `http://localhost:8080/auth/google/callback`（KLHVS05 本体から使う用）
 4. 表示された **クライアント ID** と **クライアント シークレット** を `.env` に入れる
    ```dotenv
    GOOGLE_CLIENT_ID=xxxxxxxx.apps.googleusercontent.com
@@ -213,7 +213,7 @@ docker compose up -d
 
 | 症状 | 確認すること |
 |---|---|
-| 公開URLが開けない | kltech04 で <http://localhost:8080> は開けるか → 開けるなら `./deploy/windows/navi.sh status` で ngrok が Up か、`.env` の `NGROK_*` |
+| 公開URLが開けない | KLHVS05 で <http://localhost:8080> は開けるか → 開けるなら `./deploy/windows/navi.sh status` で ngrok が Up か、`.env` の `NGROK_*` |
 | Google ログインで「redirect_uri_mismatch」 | OAuth クライアントのリダイレクト URI が、開いたURL + `/auth/google/callback` と完全に一致しているか（https / 末尾まで） |
 | 「@g.kurashiki-laser.co.jp のアカウントでログインしてください」 | 会社以外のアカウントでログインしている。ブラウザで会社アカウントに切り替える |
 | 管理メニュー（取込レビュー・Drive連携）が出ない | `.env` の `NAVI_ADMIN_EMAILS` に自分のアドレスがあるか → `update` → ログインし直す |

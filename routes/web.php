@@ -39,6 +39,7 @@ Route::middleware('auth')->group(function () {
         Route::put('/machines/{machine}', [MachineController::class, 'update'])->name('machines.update');
 
         Route::get('/review', [ReviewController::class, 'index'])->name('review.index');
+        Route::post('/review/bulk', [ReviewController::class, 'bulk'])->name('review.bulk');
         Route::post('/review/{case}', [ReviewController::class, 'decide'])->name('review.decide');
 
         Route::get('/drive', [DriveSyncController::class, 'index'])->name('drive.index');

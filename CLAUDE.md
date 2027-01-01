@@ -8,20 +8,21 @@ Laravel 13 + Inertia 3 + React 19 (TypeScript) + Tailwind 4。旧GAS版の仕様
 - 外部連携は `app/Services`: `Gemini/GeminiClient`（429 は `GeminiQuotaExceededException`）、`SlackNotifier`、`Drive/DriveClient`（本番 `GoogleDriveClient`、テスト `FakeDriveClient`）
 - 画面は `resources/js/Pages`、対応履歴カードは `Components/CaseCard.tsx` に集約。props の形は `app/Http/Presenters/CasePresenter.php` と `resources/js/types.ts` を揃える
 - Drive連携の結果（曖昧リスト・見積候補）は Cache に保存し、`/drive` 画面で人が確定する（`ReportLinker`, `QuoteSuggester`）
+- 取込レビュー（`/review`）は、同じ機械・同じ日の正式な履歴があるものを重複の可能性として示す。まとめて承認したときの Slack は1通だけ
 - 機種の表示順は「機種名（型式） + 機械番号」で統一（ユーザー要望）
 
 ## 本番
-- 社内の Windows PC（kltech04、Hyper-V の仮想マシンで WSL2 不可）に直接インストール（`deploy/windows-native/`、手順は `docs/deploy-windows-native.md`）。PHP（php-cgi ×4）+ Caddy + WinSW のサービス、DB は SQLite（WAL）、バックアップは `navi:backup`。課金なしが前提
+- 社内の Windows PC（KLHVS05、物理PC）の WSL2 + Docker で稼働（`deploy/windows/`、手順は `docs/deploy-windows.md`、操作は `deploy/windows/navi.sh`）。公開URLは ngrok、DB は SQLite（WAL）、バックアップは `navi:backup`。課金なしが前提。反映は `navi.sh update`（マイグレーションも自動で走る）
+- 仮想化が使えない PC 向けに、Windows へ直接入れる版（`deploy/windows-native/`、PHP + Caddy + WinSW、`docs/deploy-windows-native.md`）も残してある
   - `.ps1` は PowerShell 5.1 で文字化けしないよう **BOM 付き UTF-8・CRLF**。生成する `.env` / Caddyfile は BOM なし
   - `app\storage` と `public\storage` は `data` へのジャンクション。**ジャンクションを `Remove-Item -Recurse` で消すとリンク先まで消える**ので `cmd /c rmdir` を使う
-- WSL2 が使える PC 向けの Docker 版（`deploy/windows/`）も残してある
 - 代替: Cloud Run（`deploy/cloudrun/`。キューワーカーは置かず `QUEUE_CONNECTION=sync`、毎日の処理は `navi:daily`）
 - ログインは `NAVI_AUTH_MODE=google`（会社の Google Workspace アカウントだけ。管理者は `NAVI_ADMIN_EMAILS`）。`open`（名前だけ・管理者パスコード）も残してある。`User::isAdmin()` で判定
 - Google の戻り先URLの設定は相対（`/auth/google/callback`）。`GoogleLoginController::google()` で開いたURL（localhost / ngrok の公開URL）に合わせた絶対URLにする（新しい Socialite は相対だと APP_URL 基準になるため）。プロキシ越しは TrustProxies で https になる
 - Drive がつながらないときは `navi:test-drive`（鍵・委任・フォルダ権限の切り分け）
 
 ## 注意
-- 旧スプレッドシート由来の値は必ず `App\Support\LegacyValue` で正規化する（日付・全角数字の自動変換問題）
+- 旧スプレッドシート由来の値は必ず `App\Support\LegacyValue` で正規化する（日付・全角数字の自動変換問題）。PendingCases は途中から見出しと値の列がずれている（`ImportLegacyData::fixShiftedColumns`）
 - 外部 HTTP はテストで `Http::preventStrayRequests()` 済み。Gemini/Slack は `Http::fake`、Drive は `$this->fakeDrive()`
 - Slack Webhook URL をコードにハードコードしない
 
