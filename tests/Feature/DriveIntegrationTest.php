@@ -9,7 +9,10 @@ use App\Models\TroubleCase;
 use App\Services\Drive\DriveClient;
 use App\Services\Drive\GoogleDriveClient;
 use App\Services\ReportLinker;
+use GuzzleHttp\Psr7\Response as PsrResponse;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\RequestException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -64,6 +67,55 @@ class DriveIntegrationTest extends TestCase
 
         Http::assertSentCount(1); // 1件目で中断
         $this->assertSame(0, ProcessedReportFile::count()); // 処理済みにしない → 次回リトライ
+    }
+
+    public function test_ingest_retries_files_next_time_when_gemini_is_unavailable(): void
+    {
+        $drive = $this->fakeDrive()->folder('site-honsha', 'mf-1', 'M1_Model');
+        foreach (range(1, 5) as $i) {
+            $drive->file('mf-1', "pdf-{$i}", "2024010{$i}_ActivityReport.pdf");
+        }
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response(['error' => ['message' => 'API key not valid']], 400)]);
+
+        $this->artisan('navi:ingest-reports')->expectsOutputToContain('次回やり直し: 3件')->assertSuccessful();
+
+        Http::assertSentCount(3); // 3件続けて失敗したら中断
+        $this->assertSame(0, ProcessedReportFile::count());
+    }
+
+    public function test_ingest_continues_past_a_single_temporary_failure(): void
+    {
+        $drive = $this->fakeDrive()->folder('site-honsha', 'mf-1', 'M1_Model');
+        foreach (range(1, 4) as $i) {
+            $drive->file('mf-1', "pdf-{$i}", "2024010{$i}_ActivityReport.pdf");
+        }
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::sequence()
+            ->push([], 500)
+            ->pushResponse(self::geminiResponse(['symptom' => '異音']))
+            ->push(['error' => ['message' => 'The document has no pages.']], 400)
+            ->pushResponse(self::geminiResponse(['symptom' => '停止']))]);
+
+        $this->artisan('navi:ingest-reports')->assertSuccessful();
+
+        $this->assertSame(2, TroubleCase::count());
+        $this->assertNull(ProcessedReportFile::find('pdf-1')); // 一時的 → 次回やり直す
+        $this->assertStringStartsWith('error', ProcessedReportFile::find('pdf-3')->result); // PDF自体の問題 → 繰り返さない
+    }
+
+    public function test_drive_download_failures_are_retried_only_when_temporary(): void
+    {
+        $drive = $this->mock(DriveClient::class);
+        $drive->shouldReceive('listChildren')->with('site-honsha')->andReturn([['id' => 'mf-1', 'name' => 'M1_Model', 'mimeType' => DriveClient::FOLDER_MIME]]);
+        $drive->shouldReceive('listChildren')->with('mf-1')->andReturn([
+            ['id' => 'busy', 'name' => '20240101_ActivityReport.pdf', 'mimeType' => 'application/pdf'],
+            ['id' => 'gone', 'name' => '20240102_ActivityReport.pdf', 'mimeType' => 'application/pdf'],
+        ]);
+        $drive->shouldReceive('download')->with('busy')->andThrow(new RequestException(new Response(new PsrResponse(403, [], '{"reason":"userRateLimitExceeded"}'))));
+        $drive->shouldReceive('download')->with('gone')->andThrow(new RequestException(new Response(new PsrResponse(404))));
+
+        $this->artisan('navi:ingest-reports')->assertSuccessful();
+
+        $this->assertSame(['gone'], ProcessedReportFile::pluck('file_id')->all());
     }
 
     public function test_approving_pending_case_publishes_and_notifies(): void

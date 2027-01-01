@@ -8,6 +8,7 @@ use App\Models\TroubleCase;
 use App\Models\VendorFolder;
 use App\Services\VendorReportIngestor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -59,6 +60,23 @@ class VendorIngestTest extends TestCase
         $this->artisan('navi:ingest-vendor-reports')->assertSuccessful();
         $this->assertSame(1, TroubleCase::count());
         Http::assertSentCount(1);
+    }
+
+    public function test_stops_and_retries_next_time_when_gemini_is_unavailable(): void
+    {
+        $drive = $this->fakeDrive()->folder('vendor', 'v-trumpf', 'トルンプ');
+        foreach (range(1, 5) as $i) {
+            $drive->file('v-trumpf', "t{$i}", "2026080{$i}-#B0702A0033_作業報告書.pdf");
+        }
+        Http::swap(new Factory); // setUp の成功応答を外す
+        Http::preventStrayRequests();
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response(['error' => ['message' => 'model not found']], 404)]);
+
+        $this->artisan('navi:ingest-vendor-reports')->expectsOutputToContain('続けて使えなかった')->assertSuccessful();
+
+        Http::assertSentCount(3);
+        $this->assertSame(0, ProcessedReportFile::count());
+        $this->assertTrue(cache(VendorReportIngestor::CACHE_RESULT)['aborted']);
     }
 
     public function test_single_machine_folder_uses_fixed_mapping_and_skip_mode(): void

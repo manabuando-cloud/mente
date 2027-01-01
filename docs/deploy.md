@@ -6,7 +6,7 @@
 ```
                ┌──────── app（Apache + PHP） ← ブラウザ（社内 / VPN）
  MySQL（db） ──┼──────── worker（Drive連携の「今すぐ実行」を処理）
-               └──────── scheduler（毎日 2:10 / 2:40 / 3:10 の自動取込み・リンク）
+               └──────── scheduler（毎日 2:00 / 2:10 / 2:40 / 3:10 の自動取込み・リンク）
  storage ボリューム: 写真・ログ（app / worker / scheduler で共有）
 ```
 

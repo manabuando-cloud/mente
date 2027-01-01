@@ -93,7 +93,8 @@ cron に以下を1行登録し、キューワーカー（`php artisan queue:work
 ```
 
 スケジュール（`routes/console.php`、日本時間）:
-- 02:10 `navi:ingest-reports` … 未処理の ActivityReport PDF を AI で読み取り、確認待ちに追加（1回15件まで、429 で即中断し次回リトライ）
+- 02:00 `navi:sync-drive-machines` … Drive の機械フォルダから機種マスタ（型式・拠点・フォルダID）を補完
+- 02:10 `navi:ingest-reports` … 未処理の ActivityReport PDF を AI で読み取り、確認待ちに追加（1回15件まで、429 で即中断し次回リトライ。通信断・APIキー失効などで読めなかったPDFも次回やり直す）
 - 02:40 `navi:ingest-vendor-reports` … 業者別フォルダの報告書を確認待ちに追加し、見積を同じ日の履歴に紐づけ
 - 03:10 `navi:link-reports` … 報告書URL未設定の履歴を、ファイル名の日付×機種で自動リンク
 

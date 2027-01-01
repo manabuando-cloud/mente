@@ -47,6 +47,8 @@ type VendorResult = {
     skipped: number;
     errors: number;
     quota_exhausted: boolean;
+    aborted?: boolean;
+    retry_later?: number;
     unresolved: { name: string; url: string; folder: string; folder_id: string | null }[];
     ran_at: string;
 } | null;
@@ -190,7 +192,9 @@ function VendorSection({ folders, result, machines }: { folders: VendorFolder[];
             {result && (
                 <p className="mb-3 text-xs text-muted">
                     前回 {dateTime(result.ran_at)}：確認待ちに追加 {result.created}件 / 既存の履歴にリンク {result.linked_existing ?? 0}件 / 見積の紐づけ {result.quotes_linked}件（保留 {result.quotes_waiting}件） / 対象外 {result.skipped}件 / 機械を特定できない {result.unresolved.length}件
+                    {!!result.retry_later && ` / 次回やり直し ${result.retry_later}件`}
                     {result.quota_exhausted && ' / ⚠ AIクォータ超過で中断'}
+                    {result.aborted && ' / ⚠ AIかDriveが使えず中断'}
                 </p>
             )}
             {folders.length === 0 ? (

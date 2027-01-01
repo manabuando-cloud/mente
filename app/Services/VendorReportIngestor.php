@@ -85,12 +85,12 @@ class VendorReportIngestor
     }
 
     /**
-     * @return array{created: int, quotes_linked: int, quotes_waiting: int, skipped: int, errors: int, quota_exhausted: bool, unresolved: list<array>, messages: list<string>}
+     * @return array{created: int, quotes_linked: int, quotes_waiting: int, skipped: int, errors: int, retry_later: int, quota_exhausted: bool, aborted: bool, unresolved: list<array>, messages: list<string>}
      */
     public function ingest(?int $limit = null, bool $dryRun = false): array
     {
         $limit ??= config('navi.ingest_batch_limit');
-        $result = ['created' => 0, 'linked_existing' => 0, 'quotes_linked' => 0, 'quotes_waiting' => 0, 'skipped' => 0, 'errors' => 0, 'quota_exhausted' => false, 'unresolved' => [], 'messages' => [], 'plan' => []];
+        $result = ['created' => 0, 'linked_existing' => 0, 'quotes_linked' => 0, 'quotes_waiting' => 0, 'skipped' => 0, 'errors' => 0, 'retry_later' => 0, 'quota_exhausted' => false, 'aborted' => false, 'unresolved' => [], 'messages' => [], 'plan' => []];
 
         if (! config('navi.drive.vendor_folder_id')) {
             $result['messages'][] = 'NAVI_DRIVE_VENDOR_FOLDER が未設定のため業者別フォルダの取込みは行いません';
@@ -148,12 +148,12 @@ class VendorReportIngestor
 
                     continue;
                 }
-                if ($limit <= $result['created'] + $result['errors']) {
+                if ($limit <= $result['created'] + $result['errors'] + $result['retry_later']) {
                     $result['messages'][] = "報告書の読み取りが上限（{$limit}件）に達したため、残りは次回に処理します";
 
                     continue;
                 }
-                if ($result['quota_exhausted']) {
+                if ($result['quota_exhausted'] || $result['aborted']) {
                     continue;
                 }
                 $context = $folder ? "業者フォルダ: {$folder->name}" : null;

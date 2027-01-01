@@ -10,6 +10,10 @@ use App\Services\Drive\DriveLocator;
 use App\Services\Drive\KnownDriveFiles;
 use App\Services\Gemini\GeminiClient;
 use App\Services\Gemini\GeminiQuotaExceededException;
+use App\Services\Gemini\GeminiUnavailableException;
+use GuzzleHttp\Exception\GuzzleException;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -18,10 +22,14 @@ use Throwable;
  *
  * 各拠点の機械フォルダから未処理の ActivityReport PDF を探し、Gemini にPDFを直接読ませて
  * 構造化データを抽出、review_status=pending の対応履歴として登録する（人の承認待ち）。
- * 429（クォータ超過）を受けたらバッチを即中断する。
+ * 429（クォータ超過）を受けたらバッチを即中断する。通信断・APIキー失効などの一時的な失敗は
+ * 処理済みにせず次回やり直し、続けて起きたら中断する。
  */
 class ReportIngestor
 {
+    /** 一時的な失敗がこの回数続いたら、サービス側の問題とみて中断する（特定のPDFだけの失敗では止めない） */
+    private const MAX_TEMPORARY_FAILURES = 3;
+
     private const SCHEMA = [
         'type' => 'OBJECT',
         'properties' => [
@@ -51,6 +59,8 @@ class ReportIngestor
         'required' => ['symptom'],
     ];
 
+    private int $temporaryFailures = 0;
+
     public function __construct(
         private DriveClient $drive,
         private DriveLocator $locator,
@@ -58,12 +68,12 @@ class ReportIngestor
     ) {}
 
     /**
-     * @return array{created: int, skipped: int, errors: int, quota_exhausted: bool, messages: list<string>}
+     * @return array{created: int, skipped: int, errors: int, retry_later: int, quota_exhausted: bool, aborted: bool, messages: list<string>}
      */
     public function ingest(?int $limit = null, bool $retryErrors = false): array
     {
         $limit ??= config('navi.ingest_batch_limit');
-        $result = ['created' => 0, 'linked_existing' => 0, 'skipped' => 0, 'errors' => 0, 'quota_exhausted' => false, 'messages' => []];
+        $result = ['created' => 0, 'linked_existing' => 0, 'skipped' => 0, 'errors' => 0, 'retry_later' => 0, 'quota_exhausted' => false, 'aborted' => false, 'messages' => []];
         $known = KnownDriveFiles::ids($retryErrors);
 
         foreach ($this->locator->machineFolders() as $mf) {
@@ -71,7 +81,7 @@ class ReportIngestor
                 if (isset($known[$file['id']])) {
                     continue;
                 }
-                if ($limit <= $result['created'] + $result['errors']) {
+                if ($limit <= $result['created'] + $result['errors'] + $result['retry_later']) {
                     $result['messages'][] = "上限（{$limit}件）に達したため残りは次回に処理します";
 
                     return $result;
@@ -91,7 +101,7 @@ class ReportIngestor
     }
 
     /**
-     * 1ファイルを取り込んで $result を更新する。クォータ超過で中断すべきとき false を返す。
+     * 1ファイルを取り込んで $result を更新する。クォータ超過や一時的な失敗の連続で中断すべきとき false を返す。
      *
      * 旧データの履歴の多くは同じ報告書から手で作られているので、AIで読む前に
      * 同じ機械・同じ日付の履歴を探す:
@@ -119,6 +129,7 @@ class ReportIngestor
         try {
             $this->createPendingCase($machine, $file, $context);
             $result['created']++;
+            $this->temporaryFailures = 0;
 
             return true;
         } catch (GeminiQuotaExceededException $e) {
@@ -129,12 +140,34 @@ class ReportIngestor
             return false;
         } catch (Throwable $e) {
             Log::warning("報告書取込みに失敗: {$file['name']}", ['error' => $e->getMessage()]);
+            if ($this->isTemporary($e)) {
+                $result['retry_later']++;
+                $result['messages'][] = "{$file['name']}（次回やり直します）: {$e->getMessage()}";
+                $result['aborted'] = ++$this->temporaryFailures >= self::MAX_TEMPORARY_FAILURES;
+
+                return ! $result['aborted'];
+            }
+            $this->temporaryFailures = 0;
             $this->markProcessed($file, $machine->id, 'error: '.mb_substr($e->getMessage(), 0, 200));
             $result['errors']++;
             $result['messages'][] = "{$file['name']}: {$e->getMessage()}";
 
             return true;
         }
+    }
+
+    /** PDF の中身ではなく、Gemini・Drive・通信側の問題か（直れば同じPDFを読める） */
+    private function isTemporary(Throwable $e): bool
+    {
+        if ($e instanceof RequestException) { // Drive の API
+            $status = $e->response->status();
+
+            return $status >= 500 || in_array($status, [401, 408, 429], true)
+                || ($status === 403 && preg_match('/rateLimitExceeded|accessNotConfigured|SERVICE_DISABLED/i', $e->response->body()));
+        }
+
+        // GuzzleException は Drive のトークン取得（google/auth）の失敗
+        return $e instanceof GeminiUnavailableException || $e instanceof ConnectionException || $e instanceof GuzzleException;
     }
 
     /**
